@@ -2,12 +2,14 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { sendEmailVerification, signOut } from 'firebase/auth'
 import { auth } from '@/lib/firebase/auth'
 import { useAuth } from '@/lib/hooks/useAuth'
 
 export default function VerifyEmailPage() {
   const { user } = useAuth()
+  const router = useRouter()
   const [resent, setResent] = useState(false)
   const [error, setError] = useState('')
 
@@ -24,6 +26,7 @@ export default function VerifyEmailPage() {
 
   async function handleSignOut() {
     await signOut(auth)
+    router.replace('/login')
   }
 
   return (

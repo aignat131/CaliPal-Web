@@ -295,6 +295,8 @@ function AppLayoutInner({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!loading && !user && !isGuestRoute) {
+      // Remember where the user was going so login brings them back there
+      try { sessionStorage.setItem('calipal_auth_redirect', window.location.pathname + window.location.search) } catch { /* */ }
       router.replace('/login')
     }
   }, [user, loading, router, isGuestRoute])
