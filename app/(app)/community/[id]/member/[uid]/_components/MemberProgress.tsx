@@ -8,6 +8,7 @@ import { TipsSection } from './TipsSection'
 import { GoalsSection } from './GoalsSection'
 import { ExtraExercisesSection } from './ExtraExercisesSection'
 import { AttendanceSection } from './AttendanceSection'
+import { WorkoutPlanSection } from './WorkoutPlanSection'
 import { GraduationCap } from 'lucide-react'
 
 /**
@@ -34,6 +35,9 @@ export function MemberProgress({ communityId, member, isOwner, canAssign, coachU
           <p className="text-xs" style={{ color: ROLE_COLORS[member.role] }}>{ROLE_LABELS[member.role]}</p>
         </div>
       </div>
+
+      <WorkoutPlanSection communityId={communityId} uid={uid} isOwner={isOwner} canAssign={canAssign}
+        coachUid={coachUid} coachName={coachName} />
 
       <GoalsSection communityId={communityId} uid={uid} isOwner={isOwner} isCoach={canAssign && !isOwner} />
 

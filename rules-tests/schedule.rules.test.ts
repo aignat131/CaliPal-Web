@@ -147,6 +147,34 @@ describe('member plans (goals, exercises, tips, journal, tests)', () => {
     await assertFails(updateDoc(doc(as('m2'), 'communities', C, 'memberPlans', 'm1', 'extraExercises', 'e1'), { 'checks.2026-11-16': 3 }))
   })
 
+  const plan = {
+    note: 'Acasă', doneDays: {}, assignedBy: 'coach', assignedByName: 'Andrei',
+    days: [{ day: 0, focus: 'Push A', duration: '2 ore', exercises: [{ name: 'Pike push-ups', prescription: '4 × 8', rest: '2 min', notes: '' }] }],
+  }
+  const planRef = (uid: string, owner = 'm1', week = '2026-11-30') =>
+    doc(as(uid), 'communities', C, 'memberPlans', owner, 'workoutWeeks', week)
+
+  it('only Fondator/Antrenor write workout plans; member and coach read', async () => {
+    await assertSucceeds(setDoc(planRef('coach'), plan))
+    await assertSucceeds(setDoc(planRef('founder', 'm1', '2026-12-07'), plan))
+    await assertFails(setDoc(planRef('vol', 'm1', '2026-12-14'), plan))
+    await assertFails(setDoc(planRef('m1', 'm1', '2026-12-14'), plan))
+    await assertFails(setDoc(planRef('coach', 'm1', 'bad-id'), plan))
+    await assertFails(setDoc(planRef('coach', 'm1', '2026-12-21'), { ...plan, extra: 1 }))
+    await assertSucceeds(getDoc(planRef('m1')))
+    await assertFails(getDoc(planRef('m2')))
+    await assertFails(getDoc(planRef('vol')))
+  })
+
+  it('the member can only tick doneDays on their plan', async () => {
+    await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), 'communities', C, 'memberPlans', 'm1', 'workoutWeeks', '2026-11-30'), plan))
+    await assertSucceeds(updateDoc(planRef('m1'), { 'doneDays.0': true }))
+    await assertFails(updateDoc(planRef('m1'), { note: 'hack' }))
+    await assertFails(updateDoc(planRef('m2'), { 'doneDays.0': true }))
+    await assertFails(deleteDoc(planRef('m1')))
+    await assertSucceeds(deleteDoc(planRef('coach')))
+  })
+
   it('journal and tests: owner writes valid docs, coach reads', async () => {
     const j = doc(as('m1'), 'communities', C, 'memberPlans', 'm1', 'journal', '2026-11-16')
     await assertSucceeds(setDoc(j, { trainings: 3, worked: 'pull', progress: '', notes: '', updatedAt: serverTimestamp() }))

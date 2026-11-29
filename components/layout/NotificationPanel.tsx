@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { markAllRead, deleteNotification } from '@/lib/firebase/notifications'
 import { useNotifications } from '@/lib/context/NotificationContext'
 import type { AppNotification } from '@/types'
-import { X, Bell, MessageSquare, UserPlus, UserCheck, Dumbbell, MapPin, Trash2, Users, Star, AtSign, Swords, Trophy, CalendarClock, Medal, Lightbulb } from 'lucide-react'
+import { X, Bell, MessageSquare, UserPlus, UserCheck, Dumbbell, MapPin, Trash2, Users, Star, AtSign, Swords, Trophy, CalendarClock, Medal, Lightbulb, CalendarDays } from 'lucide-react'
 import { useT } from '@/lib/context/LanguageContext'
 
 function timeAgo(ts: { toDate?: () => Date } | null | undefined, nowLabel: string, daySuffix: string): string {
@@ -43,6 +43,7 @@ function notifIcon(type: AppNotification['type']) {
     case 'AVAILABILITY_REMINDER': return <CalendarClock size={16} className="text-brand-green" />
     case 'PLAN_REMINDER': return <CalendarClock size={16} className="text-[#FFB800]" />
     case 'COACH_TIP': return <Lightbulb size={16} className="text-[#FFB800]" />
+    case 'COACH_PLAN': return <CalendarDays size={16} className="text-brand-green" />
     case 'BADGE_EARNED': return <Medal size={16} className="text-[#E3B24C]" />
     case 'NEW_RECORD': return <Trophy size={16} className="text-brand-green" />
     case 'CHALLENGE_RECEIVED':
@@ -78,7 +79,8 @@ function notifRoute(notif: AppNotification, myUid: string): string | null {
     case 'EVENT_RESULT': return notif.relatedId ? `/event/${notif.relatedId}` : '/event'
     case 'AVAILABILITY_REMINDER':
     case 'PLAN_REMINDER': return notif.relatedId ? `/community/${notif.relatedId}` : '/community'
-    case 'COACH_TIP': return notif.relatedId ? `/community/${notif.relatedId}/member/${myUid}` : '/community'
+    case 'COACH_TIP':
+    case 'COACH_PLAN': return notif.relatedId ? `/community/${notif.relatedId}/member/${myUid}` : '/community'
     default: return null
   }
 }

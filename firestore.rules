@@ -277,6 +277,26 @@ service cloud.firestore {
           allow delete: if isCommunityCoach(communityId) || isSuperAdmin();
         }
 
+        // Weekly workout plan written by Fondator/Antrenor (id = weekStart);
+        // the member only ticks `doneDays`.
+        match /workoutWeeks/{weekKey} {
+          allow read: if canReadPlan();
+          allow create, update: if (isCommunityCoach(communityId) || isSuperAdmin())
+            && weekKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && request.resource.data.keys().hasOnly(['note', 'days', 'doneDays', 'assignedBy', 'assignedByName', 'updatedAt'])
+            && request.resource.data.note is string
+            && request.resource.data.note.size() <= 2000
+            && request.resource.data.days is list
+            && request.resource.data.days.size() <= 7
+            && request.resource.data.doneDays is map
+            && request.resource.data.doneDays.size() <= 7;
+          allow update: if ownerWrites()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['doneDays'])
+            && request.resource.data.doneDays is map
+            && request.resource.data.doneDays.size() <= 7;
+          allow delete: if isCommunityCoach(communityId) || isSuperAdmin();
+        }
+
         // Weekly journal — one doc per week (id = weekStart).
         match /journal/{weekKey} {
           allow read: if canReadPlan();

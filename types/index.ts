@@ -469,6 +469,7 @@ export type NotificationType =
   | 'AVAILABILITY_REMINDER'
   | 'PLAN_REMINDER'
   | 'COACH_TIP'
+  | 'COACH_PLAN'
   | 'BADGE_EARNED'
   | 'NEW_RECORD'
   | 'CHALLENGE_RECEIVED'
