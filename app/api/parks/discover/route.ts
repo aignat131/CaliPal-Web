@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { adminAuth } from '@/lib/firebase/admin'
+import { adminAuth, adminDb } from '@/lib/firebase/admin'
+
+// Each call runs 9 paid Google Places searches, so it is rate limited per user
+const DISCOVER_LIMIT = 10 // per hour
 
 export const dynamic = 'force-dynamic'
 
@@ -9,19 +12,32 @@ export async function GET(req: NextRequest) {
   const idToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : ''
   if (!idToken) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
+  let uid: string
   try {
-    await adminAuth().verifyIdToken(idToken)
+    uid = (await adminAuth().verifyIdToken(idToken)).uid
   } catch {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
   const { searchParams } = req.nextUrl
-  const lat = searchParams.get('lat')
-  const lon = searchParams.get('lon')
-
-  if (!lat || !lon) {
+  const latNum = Number(searchParams.get('lat'))
+  const lonNum = Number(searchParams.get('lon'))
+  if (!searchParams.get('lat') || !searchParams.get('lon') || !Number.isFinite(latNum) || !Number.isFinite(lonNum)
+    || Math.abs(latNum) > 90 || Math.abs(lonNum) > 180) {
     return NextResponse.json({ error: 'lat and lon required' }, { status: 400 })
   }
+  const lat = latNum.toFixed(5)
+  const lon = lonNum.toFixed(5)
+
+  const now = Date.now()
+  const rateRef = adminDb().collection('discover_rate').doc(uid)
+  const rate = (await rateRef.get()).data() ?? {}
+  const inWindow = (rate.windowStart ?? 0) > now - 60 * 60 * 1000
+  const count: number = inWindow ? (rate.count ?? 0) : 0
+  if (count >= DISCOVER_LIMIT) {
+    return NextResponse.json({ error: 'Too many requests' }, { status: 429 })
+  }
+  await rateRef.set(inWindow ? { count: count + 1 } : { windowStart: now, count: 1 }, { merge: true })
 
   const key = process.env.GOOGLE_PLACES_API_KEY
   if (!key) {

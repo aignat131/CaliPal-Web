@@ -15,7 +15,7 @@ import { ParkCommunityModal, CreateCommunityForParkModal, AddParkTrainingModal }
 // ── Park Bottom Sheet ─────────────────────────────────────────────────────────
 
 export function ParkBottomSheet({
-  park, community, members, liveLocations, onClose,
+  park, community, members, onClose,
   uid, isSuperAdmin, userName, parkTrainings, parkStandaloneTrainings, onStandaloneTrainingAdded,
   onStandaloneTrainingDeleted,
   showParkTrainingForm, setShowParkTrainingForm,
@@ -29,7 +29,6 @@ export function ParkBottomSheet({
   park: ParkDoc
   community: CommunityDoc | null
   members: ParkPresenceMember[]
-  liveLocations: Record<string, string>
   onClose: () => void
   uid: string | null
   isSuperAdmin: boolean
@@ -446,7 +445,7 @@ export function ParkBottomSheet({
           <div className="flex flex-col gap-2">
             {members.map(m => (
               <div key={m.uid} className="flex items-center gap-2.5">
-                <MemberAvatar name={m.displayName} photoUrl={liveLocations[m.uid] ?? m.photoUrl} />
+                <MemberAvatar name={m.displayName} photoUrl={m.photoUrl} />
                 <span className="text-sm text-white/80">{m.displayName}</span>
                 <span className="ml-auto w-2 h-2 rounded-full bg-brand-green animate-pulse" />
               </div>

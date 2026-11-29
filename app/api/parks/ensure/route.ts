@@ -29,7 +29,11 @@ export async function POST(req: NextRequest) {
       lon?: number
     }
 
-    if (!placeId || !name || lat == null || lon == null) {
+    if (typeof placeId !== 'string' || !/^[A-Za-z0-9_-]{5,300}$/.test(placeId)
+      || typeof name !== 'string' || !name.trim() || name.length > 120
+      || (address != null && (typeof address !== 'string' || address.length > 300))
+      || typeof lat !== 'number' || typeof lon !== 'number' || !Number.isFinite(lat) || !Number.isFinite(lon)
+      || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
       return NextResponse.json({ ok: false, reason: 'missing-fields' }, { status: 400 })
     }
 

@@ -198,7 +198,7 @@ export default function ProfilePage() {
   const displayName = (storedName && storedName !== 'Utilizator')
     ? storedName
     : (user?.displayName || storedName || 'Utilizator')
-  const email = profile?.email ?? user?.email ?? ''
+  const email = user?.email ?? ''
   const photoUrl = profile?.photoUrl ?? user?.photoURL ?? ''
   const initial = displayName.charAt(0).toUpperCase()
 

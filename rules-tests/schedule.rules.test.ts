@@ -101,10 +101,10 @@ describe('trainings RSVP/attendance + points config', () => {
 
   it('members cannot forge attendance awards on create', async () => {
     await assertFails(setDoc(doc(as('m1'), 'communities', C, 'trainings', 'forged'), {
-      name: 'x', description: '', createdAt: serverTimestamp(), attendanceAwards: { m2: -500 },
+      authorId: 'm1', name: 'x', description: '', createdAt: serverTimestamp(), attendanceAwards: { m2: -500 },
     }))
     await assertSucceeds(setDoc(doc(as('m1'), 'communities', C, 'trainings', 'legit'), {
-      name: 'x', description: '', createdAt: serverTimestamp(),
+      authorId: 'm1', name: 'x', description: '', createdAt: serverTimestamp(),
     }))
   })
 })

@@ -6,7 +6,8 @@ export type LocationSharingMode = 'OFF' | 'FRIENDS_ONLY' | 'EVERYWHERE' | 'TRAIN
 export interface UserDoc {
   uid: string
   displayName: string
-  email: string
+  /** Legacy: no longer stored (user docs are readable by everyone signed in). Use Auth. */
+  email?: string
   bio: string
   isCoach: boolean
   photoUrl: string

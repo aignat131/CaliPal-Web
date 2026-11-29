@@ -111,7 +111,6 @@ export default function EditProfilePage() {
       const credential = EmailAuthProvider.credential(user.email!, emailPassword)
       await reauthenticateWithCredential(user, credential)
       await updateEmail(user, newEmail.trim())
-      await updateUserDoc(user.uid, { email: newEmail.trim() })
       setEmailSuccess(true)
       setNewEmail('')
       setEmailPassword('')

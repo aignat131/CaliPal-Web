@@ -44,7 +44,14 @@ export async function POST(req: NextRequest) {
   const [parsed, err] = await parseBody(req)
   if (err) return err
   const { toUid, title, body, url, notifType } = parsed as Record<string, string>
-  if (!toUid || !title) return NextResponse.json({ ok: false }, { status: 400 })
+  if (typeof toUid !== 'string' || !toUid || typeof title !== 'string' || !title) {
+    return NextResponse.json({ ok: false }, { status: 400 })
+  }
+  if (title.length > 100 || (body != null && (typeof body !== 'string' || body.length > 300))) {
+    return NextResponse.json({ ok: false, reason: 'too-long' }, { status: 400 })
+  }
+  // Links stay inside CaliPal: a relative path only (no "//evil.com", no "https://…")
+  const safeUrl = typeof url === 'string' && /^\/(?![/\\])\S*$/.test(url) && url.length <= 300 ? url : '/home'
 
   try {
     const tokenDoc = await adminDb().collection('fcm_tokens').doc(toUid).get()
@@ -76,8 +83,8 @@ export async function POST(req: NextRequest) {
           icon: '/icons/icon-192.png',
           badge: '/icons/icon-192.png',
         },
-        fcmOptions: { link: url },
-        data: { url: url ?? '/home' },
+        fcmOptions: { link: safeUrl },
+        data: { url: safeUrl },
       },
     })
 

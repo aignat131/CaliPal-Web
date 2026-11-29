@@ -52,7 +52,9 @@ service firebase.storage {
     // Training photos — only community members can upload
     match /training_photos/{communityId}/{trainingId}/{fileName} {
       allow read: if isAuth();
+      // File names start with the uploader's uid, so nobody can overwrite or delete someone else's photo
       allow write: if isCommunityMember(communityId)
+        && fileName.matches(request.auth.uid + '_.*')
         && request.resource.contentType.matches('image/.*')
         && request.resource.size <= 8 * 1024 * 1024;
     }
@@ -69,6 +71,7 @@ service firebase.storage {
     match /chatImages/{conversationId}/{fileName} {
       allow read: if isAuth();
       allow write: if isChatParticipant(conversationId)
+        && fileName.matches(request.auth.uid + '_.*')
         && request.resource.contentType.matches('image/.*')
         && request.resource.size <= 8 * 1024 * 1024;
     }

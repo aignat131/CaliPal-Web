@@ -4,6 +4,7 @@ import { adminDb, adminAuth } from '@/lib/firebase/admin'
 import { feedbackEmailHtml } from '@/lib/email/feedbackTemplate'
 import { FieldValue } from 'firebase-admin/firestore'
 import { parseBody } from '@/lib/api/parseBody'
+import { getEmail } from '@/lib/server/emails'
 
 export const dynamic = 'force-dynamic'
 
@@ -79,7 +80,7 @@ export async function POST(req: NextRequest) {
     const userSnap = await adminDb().collection('users').doc(uid).get()
     const userData = userSnap.data() ?? {}
     const senderName: string = userData.displayName ?? 'Unknown'
-    const senderEmail: string = userData.email ?? ''
+    const senderEmail: string = await getEmail(uid)
 
     // Fetch community names from joined IDs
     const joinedIds: string[] = userData.joinedCommunityIds ?? []

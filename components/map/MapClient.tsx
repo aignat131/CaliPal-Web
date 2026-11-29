@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState, useCallback, memo } from 'react'
 import {
-  collection, onSnapshot, doc, setDoc, deleteDoc,
-  serverTimestamp, getDoc, getDocs, query, where,
+  collection, onSnapshot, doc, deleteDoc,
+  getDoc, getDocs, query, where,
 } from 'firebase/firestore'
 
 import { db } from '@/lib/firebase/firestore'
@@ -244,7 +244,7 @@ const LOCATION_CONSENT_KEY = 'calipal_location_consent'
 
 export default function MapClient() {
   const { user, isSuperAdmin } = useAuth()
-  const { displayName: myDisplayName, photoUrl: myPhoto } = useMyProfile()
+  const { displayName: myDisplayName } = useMyProfile()
   const { theme } = useTheme()
   const router = useRouter()
   const t = useT()
@@ -267,7 +267,6 @@ export default function MapClient() {
   const [discoveringParks, setDiscoveringParks] = useState(false)
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [sharing, setSharing] = useState(false)
-  const [liveLocations, setLiveLocations] = useState<Record<string, string>>({})
   const [showParkRequest, setShowParkRequest] = useState(false)
   const [locationSharingMode, setLocationSharingMode] = useState<LocationSharingMode>('EVERYWHERE')
   const [showParkCommModal, setShowParkCommModal] = useState(false)
@@ -300,21 +299,14 @@ export default function MapClient() {
     watchIdRef.current = navigator.geolocation.watchPosition(
       pos => {
         const { latitude, longitude } = pos.coords
+        // Your position stays on this device: it is never uploaded
         setMyLat(latitude)
         setMyLng(longitude)
-        setDoc(doc(db, 'live_locations', user.uid), {
-          uid: user.uid,
-          displayName: myDisplayName || user.displayName || '',
-          photoUrl: myPhoto || user.photoURL || '',
-          latitude,
-          longitude,
-          updatedAt: serverTimestamp(),
-        }).catch(() => {})
       },
       () => setSharing(false),
       { enableHighAccuracy: true, maximumAge: 5000 }
     )
-  }, [user, locationSharingMode, myDisplayName, myPhoto])
+  }, [user, locationSharingMode])
 
   const stopSharing = useCallback(() => {
     if (watchIdRef.current !== null) {
@@ -489,17 +481,6 @@ export default function MapClient() {
       .catch(() => {})
       .finally(() => setParksLoading(false))
   }, [])
-
-  // Sync fresh photoUrls from live_locations (auth required)
-  useEffect(() => {
-    if (!user) return
-    const unsub = onSnapshot(collection(db, 'live_locations'), snap => {
-      const map: Record<string, string> = {}
-      snap.docs.forEach(d => { map[d.id] = (d.data().photoUrl as string) ?? '' })
-      setLiveLocations(map)
-    })
-    return unsub
-  }, [user])
 
   // Load presence for all park communities (auth required)
   useEffect(() => {
@@ -998,7 +979,6 @@ export default function MapClient() {
           park={selectedPark}
           community={parkCommunity}
           members={parkPresenceMembers}
-          liveLocations={liveLocations}
           onClose={() => { setSelectedPark(null); setShowParkCommModal(false); setShowParkTrainingForm(false); setSelectedTraining(null); setSelectedTrainingSource(null) }}
           uid={user?.uid ?? null}
           isSuperAdmin={isSuperAdmin}

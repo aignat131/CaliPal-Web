@@ -4,6 +4,7 @@ import { Resend } from 'resend'
 import { adminDb, adminAuth } from '@/lib/firebase/admin'
 import { trainingEmailHtml } from '@/lib/email/trainingTemplate'
 import { parseBody } from '@/lib/api/parseBody'
+import { getEmails } from '@/lib/server/emails'
 import { emailLangOf, type EmailLang } from '@/lib/email/lang'
 
 export const dynamic = 'force-dynamic'
@@ -118,6 +119,7 @@ export async function POST(req: NextRequest) {
   // ── 6. Fetch user emails + names in batches of 30 ─────────────────────────
   const BATCH = 30
   const emailTargets: { uid: string; email: string; displayName: string; lang: EmailLang }[] = []
+  const emails = await getEmails(memberUids)
 
   for (let i = 0; i < memberUids.length; i += BATCH) {
     const slice = memberUids.slice(i, i + BATCH)
@@ -127,7 +129,7 @@ export async function POST(req: NextRequest) {
     userDocs.forEach((snap, idx) => {
       const data = snap.data()
       if (data?.trainingEmailNotifications === false) return  // global opt-out
-      const email = data?.email as string | undefined
+      const email = emails.get(slice[idx])
       const displayName = (data?.displayName as string | undefined) ?? ''
       if (email && email.includes('@')) {
         emailTargets.push({ uid: slice[idx], email, displayName, lang: emailLangOf(data) })

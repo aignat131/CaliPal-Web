@@ -261,7 +261,7 @@ export default function UserProfilePage() {
   const userFallback = t('common.user_fallback')
   const displayName = (profile.displayName && profile.displayName !== userFallback)
     ? profile.displayName
-    : (profile.email?.split('@')[0] || profile.displayName || userFallback)
+    : (profile.displayName || userFallback)
   const photoUrl = profile.photoUrl
   const initial = displayName.charAt(0).toUpperCase()
 

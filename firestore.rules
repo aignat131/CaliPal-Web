@@ -92,10 +92,11 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if isAuth();
       allow create: if isOwner(uid)
-        && request.resource.data.createdAt == request.time;
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.get('isCoach', false) == false;
       allow update: if (isOwner(uid)
           && !request.resource.data.diff(resource.data).affectedKeys()
-              .hasAny(['coins', 'totalWorkouts', 'currentStreak'])
+              .hasAny(['coins', 'totalWorkouts', 'currentStreak', 'isCoach'])
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['milestones'])
               || (request.resource.data.milestones is map && request.resource.data.milestones.size() <= 200))
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['bio'])
@@ -324,6 +325,7 @@ service cloud.firestore {
       match /posts/{postId} {
         allow read: if isAuth();
         allow create: if isCommunityMember(communityId)
+          && request.resource.data.authorId == request.auth.uid
           && request.resource.data.content is string
           && request.resource.data.content.size() <= 2000
           && request.resource.data.createdAt == request.time;
@@ -343,6 +345,7 @@ service cloud.firestore {
         match /comments/{commentId} {
           allow read: if isAuth();
           allow create: if isCommunityMember(communityId)
+            && request.resource.data.authorId == request.auth.uid
             && request.resource.data.text is string
             && request.resource.data.text.size() <= 1000
             && request.resource.data.createdAt == request.time;
@@ -366,7 +369,8 @@ service cloud.firestore {
 
       match /trainings/{trainingId} {
         allow read: if true;
-        allow create: if (isCommunityMember(communityId) || isSuperAdmin())
+        allow create: if (isSuperAdmin()
+            || (isCommunityMember(communityId) && request.resource.data.authorId == request.auth.uid))
           && !request.resource.data.keys().hasAny(['attendanceAwards'])
           && request.resource.data.name is string
           && request.resource.data.name.size() <= 120
@@ -400,7 +404,10 @@ service cloud.firestore {
                   .hasOnly(['photoCount', 'commentsCount']))
           || (request.resource.data.diff(resource.data).affectedKeys()
                 .hasOnly(['guestRsvps', 'lastRsvpNotifAt'])
-              && request.resource.data.guestRsvps.size() <= 50);
+              && request.resource.data.get('guestRsvps', {}) is map
+              && request.resource.data.get('guestRsvps', {}).size() <= 50
+              && request.resource.data.get('guestRsvps', {})
+                  .diff(resource.data.get('guestRsvps', {})).affectedKeys().size() <= 1);
       }
 
       // Training photos — one per attendee
@@ -433,6 +440,7 @@ service cloud.firestore {
       match /trainings/{trainingId}/comments/{commentId} {
         allow read: if isAuth();
         allow create: if isCommunityMember(communityId)
+          && request.resource.data.authorId == request.auth.uid
           && request.resource.data.text is string
           && request.resource.data.text.size() <= 1000
           && request.resource.data.createdAt == request.time;
@@ -545,8 +553,11 @@ service cloud.firestore {
           request.resource.data.text is string &&
           request.resource.data.text.size() <= 4000 &&
           request.resource.data.timestamp == request.time;
-        // Allow participants to update messages (e.g. mark as read, add reactions)
-        allow update: if isAuth() && request.auth.uid in convParticipants();
+        // Participants may mark as read / react; only the sender may change the rest
+        allow update: if isAuth() && request.auth.uid in convParticipants()
+          && request.resource.data.senderId == resource.data.senderId
+          && (request.auth.uid == resource.data.senderId
+              || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead', 'reactions']));
         allow delete: if isAuth() && resource.data.senderId == request.auth.uid;
       }
 
@@ -592,13 +603,13 @@ service cloud.firestore {
       allow read: if true;
       allow create, delete: if isSuperAdmin();
       allow update: if isSuperAdmin()
-        || (isAuth() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['communityId']))
         || (isAuth() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['upcomingTrainingCount'])
             && request.resource.data.upcomingTrainingCount >= 0);
 
       match /trainings/{trainingId} {
         allow read: if true;
         allow create: if isAuth()
+          && request.resource.data.authorId == request.auth.uid
           && request.resource.data.name is string
           && request.resource.data.name.size() <= 120
           && request.resource.data.description is string
@@ -619,7 +630,10 @@ service cloud.firestore {
                   .hasOnly(['rsvps', 'rsvpNames', 'rsvpPhotos', 'lastRsvpNotifAt']))
           || (request.resource.data.diff(resource.data).affectedKeys()
                 .hasOnly(['guestRsvps', 'lastRsvpNotifAt'])
-              && request.resource.data.guestRsvps.size() <= 50);
+              && request.resource.data.get('guestRsvps', {}) is map
+              && request.resource.data.get('guestRsvps', {}).size() <= 50
+              && request.resource.data.get('guestRsvps', {})
+                  .diff(resource.data.get('guestRsvps', {})).affectedKeys().size() <= 1);
       }
 
       // Immutable mirror of trainings — no updates, no deletes from any client
@@ -648,9 +662,11 @@ service cloud.firestore {
     }
 
     // ── Live locations ────────────────────────────────────────────────────────
+    // No longer written (the map keeps your position on the device); owners can
+    // still read/delete their old doc, nobody else can see it.
     match /live_locations/{uid} {
-      allow read: if isAuth();
-      allow write: if isOwner(uid);
+      allow read, delete: if isOwner(uid);
+      allow create, update: if false;
     }
 
     // ── Park presence ─────────────────────────────────────────────────────────

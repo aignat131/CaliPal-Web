@@ -34,7 +34,6 @@ export async function ensureUserDoc(user: User): Promise<void> {
     await setDoc(ref, {
       uid: user.uid,
       displayName: user.displayName || user.email?.split('@')[0] || 'Utilizator',
-      email: user.email ?? '',
       bio: '',
       isCoach: false,
       photoUrl: user.photoURL ?? '',

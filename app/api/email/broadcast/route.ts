@@ -3,6 +3,7 @@ import { Resend } from 'resend'
 import { adminDb, adminAuth } from '@/lib/firebase/admin'
 import { broadcastEmailHtml } from '@/lib/email/broadcastTemplate'
 import { parseBody } from '@/lib/api/parseBody'
+import { getEmails } from '@/lib/server/emails'
 import { emailLangOf, type EmailLang } from '@/lib/email/lang'
 
 export const dynamic = 'force-dynamic'
@@ -52,13 +53,13 @@ export async function POST(req: NextRequest) {
     // Firestore doesn't index missing fields so we fetch all and filter in-memory
     const usersSnap = await adminDb().collection('users').get()
 
+    const wanted = usersSnap.docs.filter(d => d.data().newsEmailNotifications !== false && d.id !== callerUid)
+    const emails = await getEmails(wanted.map(d => d.id))
     const targets: { email: string; displayName: string; lang: EmailLang }[] = []
-    usersSnap.docs.forEach(d => {
+    wanted.forEach(d => {
       const data = d.data()
-      if (data.newsEmailNotifications === false) return
-      if (d.id === callerUid) return                // skip the sender
-      const email: string = data.email ?? ''
-      if (!email || !email.includes('@')) return
+      const email = emails.get(d.id)
+      if (!email) return
       targets.push({ email, displayName: data.displayName ?? 'Utilizator', lang: emailLangOf(data) })
     })
 

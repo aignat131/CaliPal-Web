@@ -52,3 +52,7 @@ public/models/*_tmp_saved/
 # firebase emulator logs
 firestore-debug.log
 ui-debug.log
+
+# service account keys — never commit
+serviceAccountKey.json
+*-service-account*.json

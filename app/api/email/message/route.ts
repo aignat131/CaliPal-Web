@@ -5,6 +5,7 @@ import { messageEmailHtml, messageEmailSubject } from '@/lib/email/messageTempla
 import { emailLangOf } from '@/lib/email/lang'
 import { FieldValue } from 'firebase-admin/firestore'
 import { parseBody } from '@/lib/api/parseBody'
+import { getEmail } from '@/lib/server/emails'
 
 const EMAIL_RATE_LIMIT = 5 // max new-conversation emails per sender per hour
 
@@ -37,7 +38,8 @@ export async function POST(req: NextRequest) {
       preview: string
     }
 
-    if (!conversationId || !recipientUid || !preview) {
+    if (typeof conversationId !== 'string' || typeof recipientUid !== 'string' || typeof preview !== 'string'
+      || !conversationId || !recipientUid || !preview) {
       return NextResponse.json({ ok: false, reason: 'missing-fields' }, { status: 400 })
     }
     if (senderUid === recipientUid) {
@@ -66,12 +68,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true, skipped: 'already-sent' })
     }
 
-    // Verify sender is actually a participant (security check)
-    if (convSnap.exists) {
-      const participants: string[] = convSnap.data()?.participantIds ?? []
-      if (!participants.includes(senderUid)) {
-        return NextResponse.json({ ok: false, reason: 'not-participant' }, { status: 403 })
-      }
+    // Only a real conversation between these two people can trigger an email
+    const participants: string[] = convSnap.data()?.participantIds ?? []
+    if (!convSnap.exists || !participants.includes(senderUid) || !participants.includes(recipientUid)) {
+      return NextResponse.json({ ok: false, reason: 'not-participant' }, { status: 403 })
     }
 
     // ── 4. Check recipient's preference ──────────────────────────────────────
@@ -82,7 +82,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true, skipped: 'opted-out' })
     }
 
-    const recipientEmail: string = recipientData.email ?? ''
+    const recipientEmail: string = await getEmail(recipientUid)
     const recipientName: string  = recipientData.displayName ?? 'Utilizator'
 
     if (!recipientEmail || !recipientEmail.includes('@')) {

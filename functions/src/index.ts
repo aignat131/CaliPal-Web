@@ -153,7 +153,8 @@ export const sendCommunityNudges = onSchedule(
       const data = userDoc.data()
       const done = { communityNudgeAt: FieldValue.delete() }
       const joined: string[] = data.joinedCommunityIds ?? []
-      const email: string = data.email ?? ''
+      let email = ''
+      try { email = (await auth.getUser(userDoc.id)).email ?? '' } catch { /* deleted account */ }
       // Already in a community, opted out of news emails, or no address → just clear it
       if (joined.length > 0 || data.newsEmailNotifications === false || !email.includes('@') || data.communityNudgeSentAt) {
         await userDoc.ref.update(done)

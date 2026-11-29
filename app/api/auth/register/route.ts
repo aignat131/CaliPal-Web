@@ -22,6 +22,12 @@ export async function POST(req: NextRequest) {
   if (typeof displayName !== 'string' || displayName.trim().length === 0 || displayName.length > 60) {
     return NextResponse.json({ ok: false, reason: 'invalid-name' }, { status: 400 })
   }
+  if (typeof email !== 'string' || email.length > 254 || typeof password !== 'string' || password.length > 128) {
+    return NextResponse.json({ ok: false, reason: 'invalid-email' }, { status: 400 })
+  }
+  const cleanGender = gender === 'Masculin' || gender === 'Feminin' ? gender : null
+  const ageNum = Number(age)
+  const cleanAge = Number.isInteger(ageNum) && ageNum >= 10 && ageNum <= 100 ? ageNum : null
 
   // ── Turnstile verification ────────────────────────────────────────────────
   if (TURNSTILE_SECRET) {
@@ -55,7 +61,6 @@ export async function POST(req: NextRequest) {
     await adminDb().collection('users').doc(userRecord.uid).set({
       uid: userRecord.uid,
       displayName: displayName.trim(),
-      email,
       bio: '',
       isCoach: false,
       photoUrl: '',
@@ -65,8 +70,8 @@ export async function POST(req: NextRequest) {
       assessmentCompleted: false,
       joinedCommunityIds: [],
       language: language === 'EN' ? 'EN' : 'RO',
-      ...(gender ? { gender } : {}),
-      ...(age ? { age: Number(age) } : {}),
+      ...(cleanGender ? { gender: cleanGender } : {}),
+      ...(cleanAge ? { age: cleanAge } : {}),
       createdAt: FieldValue.serverTimestamp(),
     })
 
