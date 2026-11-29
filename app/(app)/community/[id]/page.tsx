@@ -14,6 +14,7 @@ import { uploadPostPhoto } from '@/lib/firebase/storage'
 import { useAuth } from '@/lib/hooks/useAuth'
 import { useMyProfile } from '@/lib/hooks/useMyProfile'
 import { usePushNotifications } from '@/lib/hooks/usePushNotifications'
+import { shouldAskCommunityNotif, markCommunityNotifAsked } from '@/lib/notifications/communityPrompt'
 import { useFocusTrap } from '@/lib/hooks/useFocusTrap'
 import { createNotification } from '@/lib/firebase/notifications'
 import { callApi, apiErrorMessage } from '@/lib/schedule/client'
@@ -99,7 +100,6 @@ export default function CommunityDetailPage() {
 
   // Join state
   const [joining, setJoining] = useState(false)
-  const [showJoinNotif, setShowJoinNotif] = useState(false)
   const [showCommNotifPrompt, setShowCommNotifPrompt] = useState(false)
 
   // Tab content loading
@@ -217,12 +217,11 @@ export default function CommunityDetailPage() {
     fetchProfiles()
   }, [user, members, id])
 
-  // Show community notification prompt the first time a member visits this community
+  // Show the community notification prompt once: right after joining, or on the first
+  // visit as a member. One state drives one modal, so it can't stack or repeat.
   useEffect(() => {
-    if (!isMember || !community || !user || showJoinNotif) return
-    if (!localStorage.getItem(`calipal_comm_notif_asked_${id}`)) {
-      setShowCommNotifPrompt(true)
-    }
+    if (!isMember || !community || !user) return
+    if (shouldAskCommunityNotif(id)) setShowCommNotifPrompt(true)
   }, [isMember, community?.id, user?.uid]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -299,7 +298,7 @@ export default function CommunityDetailPage() {
 
 
   function dismissCommNotifPrompt() {
-    localStorage.setItem(`calipal_comm_notif_asked_${id}`, '1')
+    markCommunityNotifAsked(id)
     setShowCommNotifPrompt(false)
   }
 
@@ -325,7 +324,7 @@ export default function CommunityDetailPage() {
       batch.update(doc(db, 'communities', id), { memberCount: increment(1) })
       batch.update(doc(db, 'users', user.uid), { joinedCommunityIds: arrayUnion(id) })
       await batch.commit()
-      setShowJoinNotif(true)
+      if (shouldAskCommunityNotif(id)) setShowCommNotifPrompt(true)
     } catch {
       showToast('Eroare la alăturare. Încearcă din nou.', 'error')
     } finally {
@@ -636,28 +635,12 @@ export default function CommunityDetailPage() {
         </div>
       )}
 
-      {/* Join Notification Modal */}
-      {showJoinNotif && community && (
-        <JoinNotificationModal
-          communityName={community.name}
-          onRequestNotifications={async () => {
-            await requestPermission()
-            setShowJoinNotif(false)
-            localStorage.setItem(`calipal_comm_notif_asked_${id}`, '1')
-          }}
-          onDismiss={() => {
-            setShowJoinNotif(false)
-            localStorage.setItem(`calipal_comm_notif_asked_${id}`, '1')
-          }}
-        />
-      )}
-
       {showCommNotifPrompt && community && (
         <JoinNotificationModal
           communityName={community.name}
           onRequestNotifications={async () => {
-            await requestPermission()
             dismissCommNotifPrompt()
+            await requestPermission()
           }}
           onDismiss={dismissCommNotifPrompt}
         />

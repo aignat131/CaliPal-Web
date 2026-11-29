@@ -13,6 +13,7 @@ import { db } from '@/lib/firebase/firestore'
 import { useAuth } from '@/lib/hooks/useAuth'
 import { useMyProfile } from '@/lib/hooks/useMyProfile'
 import { usePushNotifications } from '@/lib/hooks/usePushNotifications'
+import { shouldAskCommunityNotif, markCommunityNotifAsked } from '@/lib/notifications/communityPrompt'
 import { useFocusTrap } from '@/lib/hooks/useFocusTrap'
 import type { CommunityDoc, CommunityMember } from '@/types'
 import { ROLE_LABELS } from '@/types'
@@ -44,7 +45,7 @@ export default function CommunityPage() {
   const [previewCommunity, setPreviewCommunity] = useState<CommunityDoc | null>(null)
 
   // Join notification popup
-  const [joinedCommunityName, setJoinedCommunityName] = useState<string | null>(null)
+  const [joinedCommunity, setJoinedCommunity] = useState<{ id: string; name: string } | null>(null)
 
   useEffect(() => {
     const q = query(collection(db, 'communities'), orderBy('memberCount', 'desc'), limit(50))
@@ -101,7 +102,8 @@ export default function CommunityPage() {
         joinedCommunityIds: arrayUnion(community.id),
       })
       await batch.commit()
-      setJoinedCommunityName(community.name)
+      // Ask here and remember it, so opening the community doesn't ask a second time
+      if (shouldAskCommunityNotif(community.id)) setJoinedCommunity({ id: community.id, name: community.name })
       showToast(`Ai intrat în ${community.name}!`)
     } catch {
       // Revert optimistic update on failure
@@ -127,14 +129,18 @@ export default function CommunityPage() {
       )}
 
       {/* Join notification popup */}
-      {joinedCommunityName && (
+      {joinedCommunity && (
         <JoinNotificationModal
-          communityName={joinedCommunityName}
+          communityName={joinedCommunity.name}
           onRequestNotifications={async () => {
+            markCommunityNotifAsked(joinedCommunity.id)
+            setJoinedCommunity(null)
             await requestPermission()
-            setJoinedCommunityName(null)
           }}
-          onDismiss={() => setJoinedCommunityName(null)}
+          onDismiss={() => {
+            markCommunityNotifAsked(joinedCommunity.id)
+            setJoinedCommunity(null)
+          }}
         />
       )}
 
