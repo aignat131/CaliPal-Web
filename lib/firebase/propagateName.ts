@@ -15,6 +15,18 @@ export async function propagateDisplayName(
   newPhotoUrl: string,
   communityIds: string[],
 ): Promise<void> {
+  // PRs (records/{uid}_{exercise}) carry a copy of the name/photo for the rankings
+  try {
+    const recs = await getDocs(query(collection(db, 'records'), where('userId', '==', uid)))
+    if (!recs.empty) {
+      const b = writeBatch(db)
+      recs.docs.forEach(r => b.update(r.ref, { displayName: newName, photoUrl: newPhotoUrl || null }))
+      await b.commit()
+    }
+  } catch (err) {
+    console.error('[propagateName] Failed for records:', err)
+  }
+
   for (const cid of communityIds) {
     try {
       let batch = writeBatch(db)

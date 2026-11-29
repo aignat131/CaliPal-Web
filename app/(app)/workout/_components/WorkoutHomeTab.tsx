@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { Play, Zap, BookOpen, ChevronRight, Camera, Clock, Sparkles, Swords, Trophy, Heart, Mic, MoreHorizontal, X } from 'lucide-react'
+import { Play, Zap, BookOpen, ChevronRight, Camera, Clock, Sparkles, Swords, Trophy, Heart, Mic, MoreHorizontal, X, MapPin } from 'lucide-react'
 import type { WorkoutDoc, UserDoc } from '@/types'
 import type { ExerciseType } from '@/lib/ml/form-coach'
 import FirstTimeHint from '@/components/ui/FirstTimeHint'
@@ -137,6 +137,22 @@ export function WorkoutHomeTab({
             <Tile icon={<Mic size={20} className="text-brand-green" />} title={t('workout.log_title')} sub={t('workout.log_sub')} onClick={onVoiceLog} />
             <Tile icon={<Camera size={20} className="text-brand-green" />} title={t('workout.camera_title')} sub={t('workout.camera_sub')} onClick={() => setSheet('camera')} />
           </div>
+
+          {/* Parks & communities map (used to be its own tab) */}
+          <Link
+            href="/map"
+            className="w-full rounded-2xl p-4 flex items-center gap-3 active:scale-[0.98] transition-transform"
+            style={{ backgroundColor: 'var(--app-surface)' }}
+          >
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: 'rgba(var(--accent-rgb), 0.12)' }}>
+              <MapPin size={20} className="text-brand-green" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="font-black text-white text-sm">{t('workout.map_btn')}</p>
+              <p className="text-[11px] text-white/40 mt-0.5">{t('workout.map_btn_sub')}</p>
+            </div>
+            <ChevronRight size={18} className="text-white/30 flex-shrink-0" />
+          </Link>
 
           {/* Everything else */}
           <button

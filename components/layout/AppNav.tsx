@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Home, Users, Dumbbell, Map, User, LogIn } from 'lucide-react'
+import { Home, Users, Dumbbell, Trophy, User, LogIn } from 'lucide-react'
 import { useTheme } from '@/lib/hooks/useTheme'
 import { useAuth } from '@/lib/hooks/useAuth'
 import { useT } from '@/lib/context/LanguageContext'
@@ -26,18 +26,20 @@ export default function AppNav() {
     return () => vv.removeEventListener('resize', handleResize)
   }, [])
 
+  // PRs sit in the middle — the main tab. The map moved into Workout
+  // ("Communities on the map") and is still reachable at /map.
   const tabs = [
     { href: '/home',      label: t('nav.home'),      Icon: Home },
     { href: '/community', label: t('nav.community'), Icon: Users },
+    { href: '/records',   label: t('nav.records'),   Icon: Trophy },
     { href: '/workout',   label: t('nav.workout'),   Icon: Dumbbell },
-    { href: '/map',       label: t('nav.map'),       Icon: Map },
     { href: '/profile',   label: t('nav.profile'),   Icon: User },
   ]
   const guestTabs = [
     { href: '/home',      label: t('nav.home'),      Icon: Home },
     { href: '/community', label: t('nav.community'), Icon: Users },
+    { href: '/records',   label: t('nav.records'),   Icon: Trophy },
     { href: '/workout',   label: t('nav.workout'),   Icon: Dumbbell },
-    { href: '/map',       label: t('nav.map'),       Icon: Map },
     { href: '/login',     label: t('nav.account'),   Icon: LogIn },
   ]
   const navTabs = (!loading && !user) ? guestTabs : tabs

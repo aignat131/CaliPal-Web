@@ -14,7 +14,8 @@ import { useTheme } from '@/lib/hooks/useTheme'
 import BaseTileLayer from '@/components/map/BaseTileLayer'
 import { useT } from '@/lib/context/LanguageContext'
 import type { ParkDoc, ParkPresenceMember, CommunityDoc, LocationSharingMode, ParkCommunityRequest, PlannedTraining, CommunityMember } from '@/types'
-import { MapPin, Navigation } from 'lucide-react'
+import { MapPin, Navigation, ChevronLeft } from 'lucide-react'
+import { useRouter } from 'next/navigation'
 import {
   MapContainer, Marker, useMap,
 } from 'react-leaflet'
@@ -245,6 +246,7 @@ export default function MapClient() {
   const { user, isSuperAdmin } = useAuth()
   const { displayName: myDisplayName, photoUrl: myPhoto } = useMyProfile()
   const { theme } = useTheme()
+  const router = useRouter()
   const t = useT()
 
   const [parks, setParks] = useState<ParkDoc[]>([])
@@ -670,7 +672,21 @@ export default function MapClient() {
       {/* Search + filter chips */}
       <div className="absolute top-0 left-0 right-0 z-[1000] px-3 pt-3 pb-2 pointer-events-none">
         <div className="max-w-lg mx-auto pointer-events-auto">
-          <div className="relative">
+          <div className="flex gap-2">
+          {/* The map is no longer a tab — always offer a way back */}
+          <button
+            onClick={() => (window.history.length > 1 ? router.back() : router.push('/workout'))}
+            aria-label="Back"
+            className="w-10 h-10 flex-shrink-0 rounded-xl flex items-center justify-center backdrop-blur-sm"
+            style={{
+              backgroundColor: theme === 'light' ? 'rgba(255,255,255,0.92)' : 'rgba(13,46,43,0.92)',
+              border: '1px solid rgba(128,128,128,0.25)',
+              color: theme === 'light' ? '#0D1B1A' : '#fff',
+            }}
+          >
+            <ChevronLeft size={20} />
+          </button>
+          <div className="relative flex-1 min-w-0">
             <input
               value={search}
               onChange={e => {
@@ -756,6 +772,7 @@ export default function MapClient() {
                 ))}
               </div>
             )}
+          </div>
           </div>
           <div className="flex gap-2 mt-2 overflow-x-auto pb-1">
             {([

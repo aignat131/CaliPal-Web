@@ -34,6 +34,60 @@ service cloud.firestore {
         getMemberRole(communityId) in ['ADMIN', 'TRAINER'];
     }
 
+    // ── Personal records (PRs tab) ───────────────────────────────────────────
+    // One doc per user+exercise: records/{uid}_{exerciseId}. Everyone signed in
+    // can read; only the owner writes it; others may only toggle their own 🔥.
+    function validRecord(d) {
+      return d.userId is string
+        && d.exerciseId is string && d.exerciseId.size() <= 40
+        && d.category in ['reps', 'static', 'weighted']
+        && d.score is number && d.score > 0 && d.score <= 3600
+        && (d.videoUrl == null || (d.videoUrl is string && d.videoUrl.size() <= 300
+            && d.videoUrl.matches('https://.+')))
+        && d.displayName is string && d.displayName.size() <= 60
+        && (d.photoUrl == null || (d.photoUrl is string && d.photoUrl.size() <= 1000))
+        && d.gender in ['F', 'M', null]
+        && d.reactedBy is list && d.reactedBy.size() <= 5000
+        && d.history is list && d.history.size() <= 30;
+    }
+    match /records/{recordId} {
+      allow read: if isAuth();
+      allow create: if isAuth()
+        && request.resource.data.userId == request.auth.uid
+        && recordId == request.auth.uid + '_' + request.resource.data.exerciseId
+        && validRecord(request.resource.data)
+        && request.resource.data.reactedBy.size() == 0
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if (
+          // Owner: change the score/proof/profile copy; user, exercise and
+          // creation date are fixed; reactions can only be kept or reset
+          isOwner(resource.data.userId)
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.exerciseId == resource.data.exerciseId
+          && request.resource.data.category == resource.data.category
+          && request.resource.data.createdAt == resource.data.createdAt
+          && (request.resource.data.updatedAt == resource.data.updatedAt
+              || request.resource.data.updatedAt == request.time)
+          && (request.resource.data.reactedBy == resource.data.reactedBy
+              || request.resource.data.reactedBy.size() == 0)
+          && validRecord(request.resource.data)
+        ) || (
+          // Anyone else: add or remove only their own uid in reactedBy
+          isAuth() && request.auth.uid != resource.data.userId
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactedBy'])
+          && request.resource.data.reactedBy is list
+          && request.resource.data.reactedBy.size() <= 5000
+          && (
+            (request.resource.data.reactedBy.toSet().difference(resource.data.reactedBy.toSet()) == [request.auth.uid].toSet()
+              && resource.data.reactedBy.toSet().difference(request.resource.data.reactedBy.toSet()).size() == 0)
+            || (resource.data.reactedBy.toSet().difference(request.resource.data.reactedBy.toSet()) == [request.auth.uid].toSet()
+              && request.resource.data.reactedBy.toSet().difference(resource.data.reactedBy.toSet()).size() == 0)
+          )
+        ) || isSuperAdmin();
+      allow delete: if isOwner(resource.data.userId) || isSuperAdmin();
+    }
+
     // ── Users ─────────────────────────────────────────────────────────────────
     match /users/{uid} {
       allow read: if isAuth();
