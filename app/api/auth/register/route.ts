@@ -10,7 +10,7 @@ const TURNSTILE_SECRET = process.env.TURNSTILE_SECRET_KEY ?? ''
 export async function POST(req: NextRequest) {
   const [parsed, err] = await parseBody(req)
   if (err) return err
-  const { token, email, password, displayName, gender, age } = parsed as Record<string, string>
+  const { token, email, password, displayName, gender, age, language } = parsed as Record<string, string>
 
   // ── Validate input ────────────────────────────────────────────────────────
   if (!email || !password || !displayName) {
@@ -64,6 +64,7 @@ export async function POST(req: NextRequest) {
       friendCount: 0,
       assessmentCompleted: false,
       joinedCommunityIds: [],
+      language: language === 'EN' ? 'EN' : 'RO',
       ...(gender ? { gender } : {}),
       ...(age ? { age: Number(age) } : {}),
       createdAt: FieldValue.serverTimestamp(),

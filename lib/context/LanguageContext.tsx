@@ -1,7 +1,11 @@
 'use client'
 
 import { createContext, useContext, useState, useEffect, useCallback, useMemo, type ReactNode } from 'react'
+import { doc, updateDoc } from 'firebase/firestore'
 import { translations, type Lang } from '@/lib/i18n/translations'
+import { auth } from '@/lib/firebase/auth'
+import { db } from '@/lib/firebase/firestore'
+import { useAuth } from '@/lib/hooks/useAuth'
 
 export type TFunction = (key: string, vars?: Record<string, string | number>) => string
 
@@ -19,18 +23,38 @@ const LanguageContext = createContext<LanguageContextValue>({
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>('RO')
+  const [detected, setDetected] = useState(false)
 
   useEffect(() => {
     // 1. Check stored preference
     const stored = localStorage.getItem('calipal_lang') as Lang | null
     if (stored === 'RO' || stored === 'EN') {
       setLangState(stored)
+      setDetected(true)
       return
     }
     // 2. Auto-detect from browser/device language
     const browserLang = (navigator.language ?? navigator.languages?.[0] ?? '').toLowerCase()
     setLangState(browserLang.startsWith('ro') ? 'RO' : 'EN')
+    setDetected(true)
   }, [])
+
+  // Firebase's own emails (verify email, reset password) follow the app language
+  useEffect(() => {
+    if (auth) auth.languageCode = lang === 'EN' ? 'en' : 'ro'
+  }, [lang])
+
+  // Mirror the language onto the user's profile so server-sent emails use it too.
+  // Only written when it changes (cached per user in localStorage).
+  const { user } = useAuth()
+  useEffect(() => {
+    if (!user || !detected) return
+    const syncKey = `calipal_lang_synced_${user.uid}`
+    try { if (localStorage.getItem(syncKey) === lang) return } catch { /* */ }
+    updateDoc(doc(db, 'users', user.uid), { language: lang })
+      .then(() => { try { localStorage.setItem(syncKey, lang) } catch { /* */ } })
+      .catch(() => { /* user doc may not exist yet — retried on next load */ })
+  }, [user, lang, detected])
 
   const setLang = useCallback((l: Lang) => {
     setLangState(l)

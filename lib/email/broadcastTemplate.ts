@@ -1,25 +1,27 @@
+import { type EmailLang, greetingHtml } from './lang'
+
 /** Generates the HTML email body for a super-admin broadcast / news email. */
 export function broadcastEmailHtml({
+  lang = 'RO',
   recipientName,
   subject,
   body,
   appUrl,
 }: {
+  lang?: EmailLang
   recipientName: string
   subject: string
   body: string
   appUrl: string
 }): string {
-  const firstName = recipientName.split(' ')[0]
-  const greeting = firstName
-    ? `Salut, <strong style="color:#F9FAFB;">${escHtml(firstName)}</strong>! 👋`
-    : 'Salut! 👋'
+  const EN = lang === 'EN'
+  const greeting = greetingHtml(lang, recipientName, escHtml)
 
   // Convert newlines to <br> for HTML display
   const bodyHtml = escHtml(body).replace(/\n/g, '<br>')
 
   return `<!DOCTYPE html>
-<html lang="ro">
+<html lang="${lang.toLowerCase()}">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escHtml(subject)}</title></head>
 <body style="margin:0;padding:0;background:#0D2E2B;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
   <table width="100%" cellpadding="0" cellspacing="0" style="background:#0D2E2B;min-height:100vh;">
@@ -49,15 +51,15 @@ export function broadcastEmailHtml({
 
           <!-- CTA -->
           <a href="${appUrl}" style="display:block;background:#1ED75F;color:#000;text-align:center;padding:14px 24px;border-radius:12px;font-size:15px;font-weight:900;text-decoration:none;">
-            Deschide CaliPal →
+            ${EN ? 'Open CaliPal →' : 'Deschide CaliPal →'}
           </a>
 
         </td></tr>
 
         <!-- Footer -->
         <tr><td style="padding:24px 0 8px;text-align:center;">
-          <p style="margin:0 0 6px;color:#4B5563;font-size:12px;">Ai primit acest email deoarece ești utilizator CaliPal și ai activat notificările pentru noutăți.</p>
-          <p style="margin:0;color:#374151;font-size:12px;">Poți dezactiva notificările din <strong>Profil → Setări → Notificări Email</strong>.</p>
+          <p style="margin:0 0 6px;color:#4B5563;font-size:12px;">${EN ? 'You received this email because you use CaliPal and have news notifications on.' : 'Ai primit acest email deoarece ești utilizator CaliPal și ai activat notificările pentru noutăți.'}</p>
+          <p style="margin:0;color:#374151;font-size:12px;">${EN ? 'You can turn these off in <strong>Profile → Settings → Email Notifications</strong>.' : 'Poți dezactiva notificările din <strong>Profil → Setări → Notificări Email</strong>.'}</p>
         </td></tr>
 
       </table>

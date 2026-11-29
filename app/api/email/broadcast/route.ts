@@ -3,6 +3,7 @@ import { Resend } from 'resend'
 import { adminDb, adminAuth } from '@/lib/firebase/admin'
 import { broadcastEmailHtml } from '@/lib/email/broadcastTemplate'
 import { parseBody } from '@/lib/api/parseBody'
+import { emailLangOf, type EmailLang } from '@/lib/email/lang'
 
 export const dynamic = 'force-dynamic'
 
@@ -34,7 +35,14 @@ export async function POST(req: NextRequest) {
     // ── 2. Parse body ─────────────────────────────────────────────────────────
     const [parsed, bodyErr] = await parseBody(req)
     if (bodyErr) return bodyErr
-    const { subject, body } = parsed as { subject: string; body: string }
+    const { subject, body, subjectEn, bodyEn } = parsed as {
+      subject: string; body: string
+      /** Optional English version — sent to users whose app is in English */
+      subjectEn?: string; bodyEn?: string
+    }
+    const hasEn = typeof subjectEn === 'string' && subjectEn.trim().length > 0
+      && typeof bodyEn === 'string' && bodyEn.trim().length > 0
+      && subjectEn.length <= 150 && bodyEn.length <= 5000
 
     if (!subject?.trim() || !body?.trim()) {
       return NextResponse.json({ ok: false, reason: 'missing-fields' }, { status: 400 })
@@ -44,14 +52,14 @@ export async function POST(req: NextRequest) {
     // Firestore doesn't index missing fields so we fetch all and filter in-memory
     const usersSnap = await adminDb().collection('users').get()
 
-    const targets: { email: string; displayName: string }[] = []
+    const targets: { email: string; displayName: string; lang: EmailLang }[] = []
     usersSnap.docs.forEach(d => {
       const data = d.data()
       if (data.newsEmailNotifications === false) return
       if (d.id === callerUid) return                // skip the sender
       const email: string = data.email ?? ''
       if (!email || !email.includes('@')) return
-      targets.push({ email, displayName: data.displayName ?? 'Utilizator' })
+      targets.push({ email, displayName: data.displayName ?? 'Utilizator', lang: emailLangOf(data) })
     })
 
     if (targets.length === 0) {
@@ -65,12 +73,17 @@ export async function POST(req: NextRequest) {
 
     for (let i = 0; i < targets.length; i += MAIL_BATCH) {
       const slice = targets.slice(i, i + MAIL_BATCH)
-      const emails = slice.map(({ email, displayName }) => ({
-        from: FROM_EMAIL,
-        to: email,
-        subject,
-        html: broadcastEmailHtml({ recipientName: displayName, subject, body, appUrl: APP_URL }),
-      }))
+      const emails = slice.map(({ email, displayName, lang }) => {
+        const useEn = lang === 'EN' && hasEn
+        const s = useEn ? subjectEn!.trim() : subject
+        const b = useEn ? bodyEn!.trim() : body
+        return {
+          from: FROM_EMAIL,
+          to: email,
+          subject: s,
+          html: broadcastEmailHtml({ lang, recipientName: displayName, subject: s, body: b, appUrl: APP_URL }),
+        }
+      })
       try {
         await resend.batch.send(emails)
         sent += slice.length

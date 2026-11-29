@@ -16,6 +16,7 @@ import type { Theme } from '@/lib/hooks/useTheme'
 import { useT } from '@/lib/context/LanguageContext'
 import { ErrorBoundary } from '@/components/layout/ErrorBoundary'
 import TrainingPhotoBanner from '@/components/training/TrainingPhotoBanner'
+import { CommunityOnboarding } from '@/components/onboarding/CommunityOnboarding'
 import { usePushNotifications } from '@/lib/hooks/usePushNotifications'
 import { useKeyboardAvoidance } from '@/lib/hooks/useKeyboardAvoidance'
 import { useFocusTrap } from '@/lib/hooks/useFocusTrap'
@@ -380,6 +381,8 @@ function AppLayoutInner({ children }: { children: React.ReactNode }) {
       {showNotifModal && !showThemePicker && user && (
         <NotifPermissionModal onAllow={allowNotifications} onDismiss={dismissNotifModal} />
       )}
+      {/* Location → nearest community, once, after the theme/notification prompts */}
+      <CommunityOnboarding user={user} enabled={!showThemePicker && !showNotifModal} />
       <WorkoutUnloadGuard />
       <TrainingPhotoBanner />
       <OfflineBanner />

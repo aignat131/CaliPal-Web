@@ -37,6 +37,8 @@ export interface UserDoc {
   hideBadges?: boolean         // hide badges on profile
   pinnedExercises?: string[]   // exercise names pinned to top of stats
   activeProgramId?: string     // currently enrolled program
+  /** App language, mirrored from the device so server-sent emails match it */
+  language?: 'RO' | 'EN'
   completedPrograms?: number   // count of completed programs
 }
 

@@ -18,6 +18,15 @@ export const db = app ? getFirestore(app) : null!
 /** Create user document on first sign-up. Safe to call multiple times.
  *  Also syncs photoUrl and displayName from Firebase Auth on every login
  *  and propagates changes to community member docs. */
+/** The language the app is showing (same logic as LanguageProvider) */
+function currentAppLang(): 'RO' | 'EN' {
+  try {
+    const stored = localStorage.getItem('calipal_lang')
+    if (stored === 'RO' || stored === 'EN') return stored
+    return (navigator.language ?? '').toLowerCase().startsWith('ro') ? 'RO' : 'EN'
+  } catch { return 'RO' }
+}
+
 export async function ensureUserDoc(user: User): Promise<void> {
   const ref = doc(db, 'users', user.uid)
   const snap = await getDoc(ref)
@@ -34,6 +43,7 @@ export async function ensureUserDoc(user: User): Promise<void> {
       friendCount: 0,
       assessmentCompleted: false,
       joinedCommunityIds: [],
+      language: currentAppLang(),
       createdAt: serverTimestamp(),
     } satisfies Omit<UserDoc, 'createdAt'> & { createdAt: ReturnType<typeof serverTimestamp> })
   } else {

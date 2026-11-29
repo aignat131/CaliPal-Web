@@ -1,5 +1,31 @@
+import { type EmailLang, greetingHtml } from './lang'
+
+const STR = {
+  RO: {
+    title: (c: string) => `Antrenament nou în ${c}`,
+    added: 'Un antrenament nou a fost adăugat în comunitatea ta.',
+    by: 'Organizat de',
+    date: 'Data', time: 'Oră', location: 'Locație',
+    question: 'Participi la antrenament?',
+    cta: 'Vezi antrenamentul →',
+    footer: (c: string) => `Ai primit acest email deoarece ești membru al comunității ${c} pe CaliPal.`,
+    unsub: 'Dezabonare notificări email',
+  },
+  EN: {
+    title: (c: string) => `New training in ${c}`,
+    added: 'A new training was added to your community.',
+    by: 'Organized by',
+    date: 'Date', time: 'Time', location: 'Location',
+    question: 'Are you coming?',
+    cta: 'View training →',
+    footer: (c: string) => `You received this email because you are a member of ${c} on CaliPal.`,
+    unsub: 'Unsubscribe from email notifications',
+  },
+}
+
 /** Generates the HTML email body for a training announcement. */
 export function trainingEmailHtml({
+  lang = 'RO',
   recipientName,
   trainingName,
   communityName,
@@ -11,6 +37,7 @@ export function trainingEmailHtml({
   trainingUrl,
   unsubscribeUrl,
 }: {
+  lang?: EmailLang
   recipientName: string
   trainingName: string
   communityName: string
@@ -22,22 +49,20 @@ export function trainingEmailHtml({
   trainingUrl: string
   unsubscribeUrl: string
 }): string {
-  const firstName = recipientName.split(' ')[0]
-  const greeting = firstName
-    ? `Salut, <strong style="color:#F9FAFB;">${escHtml(firstName)}</strong>! 👋`
-    : 'Salut! 👋'
+  const L = STR[lang]
+  const greeting = greetingHtml(lang, recipientName, escHtml)
 
   const descHtml = description
     ? `<p style="margin:0 0 20px;color:#9CA3AF;font-size:14px;line-height:1.6;">${escHtml(description)}</p>`
     : ''
 
   const locationHtml = location
-    ? `<tr><td style="padding:6px 0;color:#6B7280;font-size:13px;">📍 Locație</td><td style="padding:6px 0 6px 16px;color:#F9FAFB;font-size:13px;font-weight:600;">${escHtml(location)}</td></tr>`
+    ? `<tr><td style="padding:6px 0;color:#6B7280;font-size:13px;">📍 ${L.location}</td><td style="padding:6px 0 6px 16px;color:#F9FAFB;font-size:13px;font-weight:600;">${escHtml(location)}</td></tr>`
     : ''
 
   return `<!DOCTYPE html>
-<html lang="ro">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Antrenament nou în ${escHtml(communityName)}</title></head>
+<html lang="${lang.toLowerCase()}">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escHtml(L.title(communityName))}</title></head>
 <body style="margin:0;padding:0;background:#0D2E2B;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
   <table width="100%" cellpadding="0" cellspacing="0" style="background:#0D2E2B;min-height:100vh;">
     <tr><td align="center" style="padding:40px 16px;">
@@ -55,36 +80,36 @@ export function trainingEmailHtml({
 
           <!-- Greeting -->
           <p style="margin:0 0 20px;color:#9CA3AF;font-size:15px;line-height:1.5;">${greeting}<br>
-          <span style="color:#6B7280;font-size:13px;">Un antrenament nou a fost adăugat în comunitatea ta.</span></p>
+          <span style="color:#6B7280;font-size:13px;">${L.added}</span></p>
 
           <!-- Community badge -->
           <p style="margin:0 0 12px;font-size:11px;font-weight:700;color:#1ED75F;letter-spacing:2px;text-transform:uppercase;">${escHtml(communityName)}</p>
 
           <!-- Title -->
           <h1 style="margin:0 0 6px;color:#F9FAFB;font-size:22px;font-weight:900;line-height:1.2;">${escHtml(trainingName)}</h1>
-          <p style="margin:0 0 20px;color:#6B7280;font-size:13px;">Organizat de ${escHtml(authorName)}</p>
+          <p style="margin:0 0 20px;color:#6B7280;font-size:13px;">${L.by} ${escHtml(authorName)}</p>
 
           <!-- Details table -->
           <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:20px;border-top:1px solid rgba(255,255,255,0.08);padding-top:16px;">
-            <tr><td style="padding:6px 0;color:#6B7280;font-size:13px;">📅 Data</td><td style="padding:6px 0 6px 16px;color:#F9FAFB;font-size:13px;font-weight:600;">${escHtml(dateLabel)}</td></tr>
-            <tr><td style="padding:6px 0;color:#6B7280;font-size:13px;">🕐 Oră</td><td style="padding:6px 0 6px 16px;color:#F9FAFB;font-size:13px;font-weight:600;">${escHtml(timeLabel)}</td></tr>
+            <tr><td style="padding:6px 0;color:#6B7280;font-size:13px;">📅 ${L.date}</td><td style="padding:6px 0 6px 16px;color:#F9FAFB;font-size:13px;font-weight:600;">${escHtml(dateLabel)}</td></tr>
+            <tr><td style="padding:6px 0;color:#6B7280;font-size:13px;">🕐 ${L.time}</td><td style="padding:6px 0 6px 16px;color:#F9FAFB;font-size:13px;font-weight:600;">${escHtml(timeLabel)}</td></tr>
             ${locationHtml}
           </table>
 
           ${descHtml}
 
           <!-- CTA -->
-          <p style="margin:0 0 20px;color:#D1D5DB;font-size:15px;font-weight:600;">Participi la antrenament?</p>
+          <p style="margin:0 0 20px;color:#D1D5DB;font-size:15px;font-weight:600;">${L.question}</p>
           <a href="${trainingUrl}" style="display:block;background:#1ED75F;color:#000;text-align:center;padding:14px 24px;border-radius:12px;font-size:15px;font-weight:900;text-decoration:none;letter-spacing:0.2px;">
-            Vezi antrenamentul →
+            ${L.cta}
           </a>
 
         </td></tr>
 
         <!-- Footer -->
         <tr><td style="padding:24px 0 8px;text-align:center;">
-          <p style="margin:0 0 8px;color:#4B5563;font-size:12px;">Ai primit acest email deoarece ești membru al comunității <strong style="color:#6B7280;">${escHtml(communityName)}</strong> pe CaliPal.</p>
-          <a href="${unsubscribeUrl}" style="color:#374151;font-size:12px;text-decoration:underline;">Dezabonare notificări email</a>
+          <p style="margin:0 0 8px;color:#4B5563;font-size:12px;">${escHtml(L.footer(communityName))}</p>
+          <a href="${unsubscribeUrl}" style="color:#374151;font-size:12px;text-decoration:underline;">${L.unsub}</a>
         </td></tr>
 
       </table>

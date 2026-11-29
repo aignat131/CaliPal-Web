@@ -4,6 +4,7 @@ import { Resend } from 'resend'
 import { adminDb, adminAuth } from '@/lib/firebase/admin'
 import { trainingEmailHtml } from '@/lib/email/trainingTemplate'
 import { parseBody } from '@/lib/api/parseBody'
+import { emailLangOf, type EmailLang } from '@/lib/email/lang'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,12 +21,12 @@ function unsubToken(uid: string, communityId: string): string {
 }
 
 /** Format "dd/MM/yyyy HH:mm" → readable label */
-function formatDateLabel(ts: string): string {
+function formatDateLabel(ts: string, lang: EmailLang): string {
   const m = ts.match(/^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2})$/)
   if (!m) return ts
   const [, dd, mm, yyyy] = m
   const d = new Date(`${yyyy}-${mm}-${dd}`)
-  return d.toLocaleDateString('ro', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })
+  return d.toLocaleDateString(lang === 'EN' ? 'en-GB' : 'ro', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })
 }
 
 export async function POST(req: NextRequest) {
@@ -116,7 +117,7 @@ export async function POST(req: NextRequest) {
 
   // ── 6. Fetch user emails + names in batches of 30 ─────────────────────────
   const BATCH = 30
-  const emailTargets: { uid: string; email: string; displayName: string }[] = []
+  const emailTargets: { uid: string; email: string; displayName: string; lang: EmailLang }[] = []
 
   for (let i = 0; i < memberUids.length; i += BATCH) {
     const slice = memberUids.slice(i, i + BATCH)
@@ -129,7 +130,7 @@ export async function POST(req: NextRequest) {
       const email = data?.email as string | undefined
       const displayName = (data?.displayName as string | undefined) ?? ''
       if (email && email.includes('@')) {
-        emailTargets.push({ uid: slice[idx], email, displayName })
+        emailTargets.push({ uid: slice[idx], email, displayName, lang: emailLangOf(data) })
       }
     })
   }
@@ -141,7 +142,6 @@ export async function POST(req: NextRequest) {
   }
 
   // ── 7. Build labels ────────────────────────────────────────────────────────
-  const dateLabel = formatDateLabel(timeStart)
   const startTime = timeStart.slice(-5)
   const endTime = timeEnd ? timeEnd.slice(-5) : ''
   const timeLabel = endTime ? `${startTime} – ${endTime}` : startTime
@@ -154,18 +154,19 @@ export async function POST(req: NextRequest) {
 
   for (let i = 0; i < emailTargets.length; i += MAIL_BATCH) {
     const slice = emailTargets.slice(i, i + MAIL_BATCH)
-    const emails = slice.map(({ uid, email, displayName }) => {
+    const emails = slice.map(({ uid, email, displayName, lang }) => {
       const token = unsubToken(uid, communityId)
-      const unsubscribeUrl = `${APP_URL}/api/email/unsubscribe?uid=${uid}&cid=${communityId}&t=${token}`
+      const unsubscribeUrl = `${APP_URL}/api/email/unsubscribe?uid=${uid}&cid=${communityId}&t=${token}${lang === 'EN' ? '&l=en' : ''}`
       return {
         from: FROM_EMAIL,
         to: email,
         subject: `📅 ${trainingName} — ${communityName}`,
         html: trainingEmailHtml({
+          lang,
           recipientName: displayName,
           trainingName,
           communityName,
-          dateLabel,
+          dateLabel: formatDateLabel(timeStart, lang),
           timeLabel,
           location: location ?? '',
           description: description ?? '',

@@ -94,6 +94,8 @@ export default function SettingsPage() {
   // Broadcast state (superadmin only)
   const [bSubject,  setBSubject]  = useState('')
   const [bBody,     setBBody]     = useState('')
+  const [bSubjectEn, setBSubjectEn] = useState('')
+  const [bBodyEn,    setBBodyEn]    = useState('')
   const [bSending,  setBSending]  = useState(false)
   const [bResult,   setBResult]   = useState<{ sent: number } | null>(null)
   const [bError,    setBError]    = useState('')
@@ -183,13 +185,15 @@ export default function SettingsPage() {
       const res = await fetch('/api/email/broadcast', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
-        body: JSON.stringify({ subject: bSubject.trim(), body: bBody.trim() }),
+        body: JSON.stringify({ subject: bSubject.trim(), body: bBody.trim(), subjectEn: bSubjectEn.trim(), bodyEn: bBodyEn.trim() }),
       })
       const data = await res.json()
       if (!data.ok) throw new Error(data.reason ?? 'failed')
       setBResult({ sent: data.sent })
       setBSubject('')
       setBBody('')
+      setBSubjectEn('')
+      setBBodyEn('')
     } catch {
       setBError(t('settings.broadcast_error'))
     } finally {
@@ -514,6 +518,28 @@ export default function SettingsPage() {
                 value={bBody}
                 onChange={e => setBBody(e.target.value)}
                 placeholder={t('settings.broadcast_body_ph')}
+                maxLength={5000}
+                rows={5}
+                className="w-full px-3 py-2.5 rounded-xl text-sm text-white placeholder-white/25 outline-none resize-none leading-relaxed mb-3"
+                style={{ backgroundColor: 'var(--app-bg)', border: '1px solid rgba(255,255,255,0.08)' }}
+              />
+
+              {/* Optional English version — sent to users whose app is in English */}
+              <p className="text-[10px] font-bold text-white/35 tracking-widest mb-1.5 px-0.5">{t('settings.broadcast_en_label')}</p>
+              <p className="text-[11px] text-white/35 mb-2 px-0.5 leading-relaxed">{t('settings.broadcast_en_hint')}</p>
+              <input
+                type="text"
+                value={bSubjectEn}
+                onChange={e => setBSubjectEn(e.target.value)}
+                placeholder="Email subject (English)…"
+                maxLength={150}
+                className="w-full h-10 px-3 rounded-xl text-sm text-white placeholder-white/25 outline-none mb-3"
+                style={{ backgroundColor: 'var(--app-bg)', border: '1px solid rgba(255,255,255,0.08)' }}
+              />
+              <textarea
+                value={bBodyEn}
+                onChange={e => setBBodyEn(e.target.value)}
+                placeholder="Email body (English)…"
                 maxLength={5000}
                 rows={5}
                 className="w-full px-3 py-2.5 rounded-xl text-sm text-white placeholder-white/25 outline-none resize-none leading-relaxed mb-3"

@@ -19,6 +19,8 @@ interface FeedbackDoc {
   message: string
   rating?: number
   communities: string[]
+  /** Sender's app language when they sent the feedback */
+  senderLang?: 'RO' | 'EN'
   createdAt: Timestamp | null
   replies: {
     body: string
@@ -266,7 +268,7 @@ export function FeedbackTab() {
 
                   {!isReplyOpen ? (
                     <button
-                      onClick={() => { setReplying(item.id); setSentFor(null); setReplyBody(''); setSendError('') }}
+                      onClick={() => { setReplying(item.id); setReplyLang(item.senderLang ?? 'RO'); setSentFor(null); setReplyBody(''); setSendError('') }}
                       className="flex items-center gap-2 h-9 px-4 rounded-xl text-sm font-bold text-black"
                       style={{ backgroundColor: 'var(--accent)' }}
                     >

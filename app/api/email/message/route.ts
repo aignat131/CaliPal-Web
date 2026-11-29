@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { Resend } from 'resend'
 import { adminDb, adminAuth } from '@/lib/firebase/admin'
-import { messageEmailHtml } from '@/lib/email/messageTemplate'
+import { messageEmailHtml, messageEmailSubject } from '@/lib/email/messageTemplate'
+import { emailLangOf } from '@/lib/email/lang'
 import { FieldValue } from 'firebase-admin/firestore'
 import { parseBody } from '@/lib/api/parseBody'
 
@@ -90,7 +91,8 @@ export async function POST(req: NextRequest) {
 
     // ── 5. Fetch sender name ──────────────────────────────────────────────────
     const senderSnap = await adminDb().collection('users').doc(senderUid).get()
-    const senderName: string = senderSnap.data()?.displayName ?? 'Cineva'
+    const lang = emailLangOf(recipientData)
+    const senderName: string = senderSnap.data()?.displayName ?? (lang === 'EN' ? 'Someone' : 'Cineva')
 
     const chatUrl = `${APP_URL}/chat/${conversationId}?otherUserId=${senderUid}&otherName=${encodeURIComponent(senderName)}`
 
@@ -99,8 +101,9 @@ export async function POST(req: NextRequest) {
     await resend.emails.send({
       from: FROM_EMAIL,
       to: recipientEmail,
-      subject: `💬 ${senderName} ți-a trimis un mesaj pe CaliPal`,
+      subject: messageEmailSubject(lang, senderName),
       html: messageEmailHtml({
+        lang,
         recipientName,
         senderName,
         preview: preview.length > 120 ? preview.slice(0, 117) + '…' : preview,

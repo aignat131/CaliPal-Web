@@ -124,6 +124,7 @@ export async function POST(req: NextRequest) {
       message,
       rating: rating ?? null,
       communities,
+      senderLang: userData.language === 'EN' ? 'EN' : 'RO',
       replies: [],
       createdAt: FieldValue.serverTimestamp(),
     })

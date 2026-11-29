@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { signInWithCustomToken, sendEmailVerification, signInWithPopup, AuthError } from 'firebase/auth'
 import { auth, googleProvider } from '@/lib/firebase/auth'
 import { ensureUserDoc } from '@/lib/firebase/firestore'
-import { useT } from '@/lib/context/LanguageContext'
+import { useLanguage } from '@/lib/context/LanguageContext'
 import Turnstile from 'react-turnstile'
 
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? ''
@@ -29,7 +29,7 @@ const ages = Array.from({ length: 69 }, (_, i) => String(i + 12))
 
 export default function RegisterPage() {
   const router = useRouter()
-  const t = useT()
+  const { t, lang } = useLanguage()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -81,6 +81,7 @@ export default function RegisterPage() {
           displayName: name.trim(),
           gender: gender || undefined,
           age: age || undefined,
+          language: lang,
         }),
       })
       const data = await res.json()
