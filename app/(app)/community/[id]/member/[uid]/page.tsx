@@ -61,7 +61,9 @@ export default function MemberFilePage() {
     <div className="min-h-[calc(100dvh-64px)] animate-page-enter" style={{ backgroundColor: 'var(--app-bg)' }}>
       <div className="max-w-lg mx-auto px-4 py-4 flex flex-col gap-5">
         <div className="flex items-center gap-3">
-          <button onClick={() => router.back()} aria-label="Înapoi" className="w-9 h-9 rounded-full bg-white/8 flex items-center justify-center">
+          <button aria-label="Înapoi"
+            // Opened from a notification / home card there may be no in-app history
+            onClick={() => (window.history.length > 1 ? router.back() : router.push(`/community/${communityId}`))} className="w-9 h-9 rounded-full bg-white/8 flex items-center justify-center">
             <ArrowLeft size={17} className="text-white/70" />
           </button>
           <div className="flex-1 min-w-0">

@@ -466,6 +466,7 @@ const T: Record<string, { RO: string; EN: string }> = {
   'comm_detail.back':            { RO: 'Înapoi la comunități', EN: 'Back to communities' },
   'comm_detail.description':     { RO: 'Descriere', EN: 'Description' },
   'comm_detail.edit':            { RO: 'Editează comunitatea', EN: 'Edit community' },
+  'comm_detail.share':           { RO: 'Distribuie comunitatea', EN: 'Share community' },
   'comm_detail.visitor':         { RO: 'Ești vizitator', EN: 'You are a visitor' },
   'comm_detail.login_to_join':   { RO: 'Autentifică-te pentru a te alătura', EN: 'Log in to join' },
   'comm_detail.kick_title':      { RO: 'Elimini pe {name}?', EN: 'Remove {name}?' },

@@ -29,7 +29,7 @@ import {
   Clock, Dumbbell, Users,
   X, LogOut, UserX, Share2,
   Pencil, Info, Mail, MailX, History, ImagePlus,
-  ChevronDown, ChevronUp, ShieldCheck, ClipboardList, ChevronRight,
+  ChevronDown, ChevronUp, ShieldCheck, ClipboardList, ChevronRight, MoreVertical,
 } from 'lucide-react'
 import Link from 'next/link'
 import { useT } from '@/lib/context/LanguageContext'
@@ -97,6 +97,21 @@ export default function CommunityDetailPage() {
   const [showCommunityMenu, setShowCommunityMenu] = useState(false)
   const [showDescription, setShowDescription] = useState(false)
   const [leaving, setLeaving] = useState(false)
+  const communityMenuRef = useRef<HTMLDivElement>(null)
+  // Close the community menu on outside tap / Escape
+  useEffect(() => {
+    if (!showCommunityMenu) return
+    const onDown = (e: PointerEvent) => {
+      if (!communityMenuRef.current?.contains(e.target as Node)) setShowCommunityMenu(false)
+    }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setShowCommunityMenu(false) }
+    document.addEventListener('pointerdown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [showCommunityMenu])
 
   // Join state
   const [joining, setJoining] = useState(false)
@@ -364,26 +379,11 @@ export default function CommunityDetailPage() {
     if (!user || kicking) return
     setKicking(true)
     try {
-      const memberUserRef = doc(db, 'users', member.userId)
-      const memberUserSnap = await getDoc(memberUserRef)
-      const batch = writeBatch(db)
-      batch.delete(doc(db, 'communities', id, 'members', member.userId))
-      batch.update(doc(db, 'communities', id), { memberCount: increment(-1) })
-      const updates: Record<string, unknown> = { joinedCommunityIds: arrayRemove(id) }
-      if (memberUserSnap.data()?.favoriteCommunityId === id) updates.favoriteCommunityId = ''
-      batch.update(memberUserRef, updates)
-      await batch.commit()
-      await createNotification(
-        member.userId,
-        'COMMUNITY_REMOVED',
-        'Ai fost eliminat din comunitate',
-        `Ne pare rău, dar ai fost eliminat din "${community?.name ?? 'comunitate'}". Poți explora alte comunități.`,
-        id,
-        user?.uid,
-      )
-      showToast(`${member.displayName} a fost eliminat.`)
-    } catch {
-      showToast('Eroare la eliminare.', 'error')
+      // Server route: the removed user's own users/{uid} doc must be cleaned too,
+      // which the rules don't let anyone but them (or a superadmin) write.
+      const res = await callApi(`/api/community/${id}/members/${member.userId}`, undefined, 'DELETE')
+      if (res.ok) showToast(`${member.displayName} a fost eliminat.`)
+      else showToast(apiErrorMessage(res.reason, 'Eroare la eliminare.'), 'error')
     } finally {
       setKicking(false)
       setKickTarget(null)
@@ -450,8 +450,7 @@ export default function CommunityDetailPage() {
         )
       }
       setPostText('')
-      setPostImage(null)
-      setPostImagePreview(null)
+      clearPostImage()
       setMentionedUids(new Set())
       showToast('Post publicat!')
     } catch {
@@ -460,7 +459,17 @@ export default function CommunityDetailPage() {
   }
 
   async function deletePost(postId: string) {
-    await deleteDoc(doc(db, 'communities', id, 'posts', postId))
+    try {
+      await deleteDoc(doc(db, 'communities', id, 'posts', postId))
+    } catch {
+      showToast('Nu am putut șterge postarea.', 'error')
+    }
+  }
+
+  function clearPostImage() {
+    if (postImagePreview) URL.revokeObjectURL(postImagePreview)
+    setPostImage(null)
+    setPostImagePreview(null)
   }
 
   async function rsvp(trainingId: string, status: 'GOING' | 'NOT_GOING' | 'MAYBE') {
@@ -585,6 +594,60 @@ export default function CommunityDetailPage() {
     return !!end && end >= recentCutoff
   }).sort(compareTrainingDatesDesc).slice(0, 1)
 
+  const menuItem = 'w-full px-4 py-3 text-sm text-white/80 hover:bg-white/8 flex items-center gap-2 text-left'
+  /** Header buttons: "my plan" (members) + ⋮ menu (share, description, edit, emails, leave). */
+  function headerControls(variant: 'overlay' | 'plain') {
+    const btnClass = variant === 'overlay'
+      ? 'w-10 h-10 rounded-full flex items-center justify-center text-white'
+      : 'w-10 h-10 rounded-full bg-white/8 flex items-center justify-center text-white/70'
+    const btnStyle = variant === 'overlay'
+      ? { backgroundColor: 'rgba(0,0,0,0.45)', backdropFilter: 'blur(8px)', border: '1px solid rgba(255,255,255,0.1)' }
+      : undefined
+    return (
+      <>
+        {isMember && user && (
+          <Link href={`/community/${id}/member/${user.uid}`} aria-label="Planul meu de antrenament" title="Planul meu"
+            className={btnClass} style={btnStyle}>
+            <ClipboardList size={16} />
+          </Link>
+        )}
+        <div className="relative" ref={communityMenuRef}>
+          <button onClick={() => setShowCommunityMenu(v => !v)} aria-label="Opțiuni comunitate"
+            aria-haspopup="menu" aria-expanded={showCommunityMenu} className={btnClass} style={btnStyle}>
+            <MoreVertical size={17} />
+          </button>
+          {showCommunityMenu && (
+            <div role="menu" className="absolute right-0 top-11 z-50 rounded-xl overflow-hidden shadow-xl border border-white/10 min-w-[210px]" style={{ backgroundColor: 'var(--app-bg)' }}>
+              <button role="menuitem" onClick={() => { shareCommunity(); setShowCommunityMenu(false) }} className={menuItem}>
+                <Share2 size={14} /> {t('comm_detail.share')}
+              </button>
+              <button role="menuitem" onClick={() => { setShowDescription(true); setShowCommunityMenu(false) }} className={menuItem}>
+                <Info size={14} /> {t('comm_detail.description')}
+              </button>
+              {(isSuperAdmin || (isMember && myRole === 'ADMIN')) && (
+                <button role="menuitem" onClick={() => { setShowEditCommunity(true); setShowCommunityMenu(false) }} className={menuItem}>
+                  <Pencil size={14} /> {t('comm_detail.edit')}
+                </button>
+              )}
+              {isMember && (
+                <>
+                  <button role="menuitem" onClick={toggleEmailNotifications} className={menuItem}>
+                    {myEmailNotifications ? <MailX size={14} /> : <Mail size={14} />}
+                    {myEmailNotifications ? t('comm_detail.disable_emails') : t('comm_detail.enable_emails')}
+                  </button>
+                  <button role="menuitem" onClick={leaveCommunity} disabled={leaving}
+                    className="w-full px-4 py-3 text-sm text-red-400 hover:bg-white/8 flex items-center gap-2 text-left disabled:opacity-50">
+                    <LogOut size={14} /> {leaving ? '...' : t('comm_detail.leave')}
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      </>
+    )
+  }
+
   return (
     <div className="min-h-[calc(100dvh-64px)] animate-page-enter" style={{ backgroundColor: 'var(--app-bg)' }}>
       <h1 className="sr-only">{community?.name ?? 'Community'}</h1>
@@ -664,43 +727,9 @@ export default function CommunityDetailPage() {
             >
               <ArrowLeft size={18} className="text-white" />
             </button>
-            {/* Right controls row */}
+            {/* Right controls: plan icon + ⋮ menu */}
             <div className="absolute top-3 right-3 flex items-center gap-2">
-              <button
-                aria-label="Distribuie comunitatea"
-                onClick={shareCommunity}
-                className="w-10 h-10 rounded-full flex items-center justify-center"
-                style={{ backgroundColor: 'rgba(0,0,0,0.45)', backdropFilter: 'blur(8px)', border: '1px solid rgba(255,255,255,0.1)' }}
-              >
-                <Share2 size={16} className="text-white" />
-              </button>
-              {isMember && (
-                <div className="relative">
-                  <button
-                    onClick={() => setShowCommunityMenu(v => !v)}
-                    aria-label="Opțiuni comunitate"
-                    className="w-10 h-10 rounded-full flex items-center justify-center"
-                    style={{ backgroundColor: 'rgba(0,0,0,0.45)', backdropFilter: 'blur(8px)', border: '1px solid rgba(255,255,255,0.1)' }}
-                  >
-                    <Pencil size={15} className="text-white" />
-                  </button>
-                  {showCommunityMenu && (
-                    <div className="absolute right-0 top-10 z-50 rounded-xl overflow-hidden shadow-xl border border-white/10 min-w-[200px]" style={{ backgroundColor: 'var(--app-bg)' }}>
-                      <button onClick={() => { setShowDescription(true); setShowCommunityMenu(false) }} className="w-full px-4 py-3 text-sm text-white/80 hover:bg-white/8 flex items-center gap-2 text-left"><Info size={14} /> {t('comm_detail.description')}</button>
-                      {(isSuperAdmin || myRole === 'ADMIN') && (
-                        <button onClick={() => { setShowEditCommunity(true); setShowCommunityMenu(false) }} className="w-full px-4 py-3 text-sm text-white/80 hover:bg-white/8 flex items-center gap-2 text-left"><Pencil size={14} /> {t('comm_detail.edit')}</button>
-                      )}
-                      <button onClick={toggleEmailNotifications} className="w-full px-4 py-3 text-sm text-white/80 hover:bg-white/8 flex items-center gap-2 text-left">
-                        {myEmailNotifications ? <MailX size={14} /> : <Mail size={14} />}
-                        {myEmailNotifications ? t('comm_detail.disable_emails') : t('comm_detail.enable_emails')}
-                      </button>
-                      <button onClick={leaveCommunity} disabled={leaving} className="w-full px-4 py-3 text-sm text-red-400 hover:bg-white/8 flex items-center gap-2 text-left disabled:opacity-50">
-                        <LogOut size={14} /> {leaving ? '...' : t('comm_detail.leave')}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
+              {headerControls('overlay')}
             </div>
             {/* Frosted glass name/info strip */}
             <div className="absolute bottom-3 left-4 right-4 rounded-2xl px-4 py-3"
@@ -727,31 +756,9 @@ export default function CommunityDetailPage() {
               </div>
               <p className="text-xs text-white/45">{members.length} {t('common.members')} · {isMember ? t('comm_detail.member_badge') : t('comm_detail.visitor_badge')}</p>
             </div>
-            <button aria-label="Distribuie" onClick={shareCommunity} className="w-10 h-10 rounded-full bg-white/8 flex items-center justify-center flex-shrink-0">
-              <Share2 size={16} className="text-white/70" />
-            </button>
-            {isMember && (
-              <div className="relative flex-shrink-0">
-                <button onClick={() => setShowCommunityMenu(v => !v)} aria-label="Opțiuni comunitate" className="w-10 h-10 rounded-full bg-white/8 flex items-center justify-center">
-                  <Pencil size={15} className="text-white/70" />
-                </button>
-                {showCommunityMenu && (
-                  <div className="absolute right-0 top-10 z-50 rounded-xl overflow-hidden shadow-xl border border-white/10 min-w-[200px]" style={{ backgroundColor: 'var(--app-bg)' }}>
-                    <button onClick={() => { setShowDescription(true); setShowCommunityMenu(false) }} className="w-full px-4 py-3 text-sm text-white/80 hover:bg-white/8 flex items-center gap-2 text-left"><Info size={14} /> {t('comm_detail.description')}</button>
-                    {(isSuperAdmin || myRole === 'ADMIN') && (
-                      <button onClick={() => { setShowEditCommunity(true); setShowCommunityMenu(false) }} className="w-full px-4 py-3 text-sm text-white/80 hover:bg-white/8 flex items-center gap-2 text-left"><Pencil size={14} /> {t('comm_detail.edit')}</button>
-                    )}
-                    <button onClick={toggleEmailNotifications} className="w-full px-4 py-3 text-sm text-white/80 hover:bg-white/8 flex items-center gap-2 text-left">
-                      {myEmailNotifications ? <MailX size={14} /> : <Mail size={14} />}
-                      {myEmailNotifications ? t('comm_detail.disable_emails') : t('comm_detail.enable_emails')}
-                    </button>
-                    <button onClick={leaveCommunity} disabled={leaving} className="w-full px-4 py-3 text-sm text-red-400 hover:bg-white/8 flex items-center gap-2 text-left disabled:opacity-50">
-                      <LogOut size={14} /> {leaving ? '...' : t('comm_detail.leave')}
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
+            <div className="flex items-center gap-2 flex-shrink-0">
+              {headerControls('plain')}
+            </div>
           </div>
         </div>
       )}
@@ -868,16 +875,20 @@ export default function CommunityDetailPage() {
                   <input ref={postImageRef} type="file" accept="image/*" className="hidden"
                     onChange={e => {
                       const f = e.target.files?.[0]
+                      e.target.value = ''
                       if (!f) return
+                      if (!f.type.startsWith('image/')) { showToast('Alege o imagine.', 'error'); return }
+                      if (f.size > 10 * 1024 * 1024) { showToast('Imaginea e prea mare (max 10 MB).', 'error'); return }
+                      if (postImagePreview) URL.revokeObjectURL(postImagePreview)
                       setPostImage(f)
                       setPostImagePreview(URL.createObjectURL(f))
                     }}
                   />
-                  <button onClick={() => postImageRef.current?.click()}
+                  <button onClick={() => postImageRef.current?.click()} aria-label="Adaugă o imagine"
                     className={`w-11 h-11 rounded-xl flex items-center justify-center border transition-colors ${postImage ? 'border-brand-green bg-brand-green/15 text-brand-green' : 'border-white/12 bg-white/7 text-white/40 hover:text-white/70'}`}>
                     <ImagePlus size={15} />
                   </button>
-                  <button onClick={addPost} disabled={posting || !postText.trim()}
+                  <button onClick={addPost} disabled={posting || !postText.trim()} aria-label="Publică"
                     className="w-11 h-11 rounded-xl bg-brand-green disabled:opacity-40 flex items-center justify-center">
                     <Send size={15} className="text-black" />
                   </button>
@@ -886,7 +897,7 @@ export default function CommunityDetailPage() {
                   <div className="relative mt-2 rounded-xl overflow-hidden" style={{ maxHeight: 160 }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={postImagePreview} alt="" className="w-full object-cover" style={{ maxHeight: 160 }} />
-                    <button onClick={() => { setPostImage(null); setPostImagePreview(null) }}
+                    <button onClick={clearPostImage}
                       aria-label="Elimină imaginea"
                       className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/60 flex items-center justify-center">
                       <X size={12} className="text-white" />
@@ -1080,15 +1091,11 @@ export default function CommunityDetailPage() {
           </div>
         ) : (
           <div className="flex flex-col">
-            {/* Progress links: own plan for everyone, members' overview for coaches */}
-            {isMember && user && (
-              <div className="flex flex-col gap-2 mb-4">
-                <ProgressLink href={`/community/${id}/member/${user.uid}`} title="Planul meu"
-                  sub="Obiective, sfaturi și exerciții de la antrenor" />
-                {can(myRole, 'viewMemberFile', isSuperAdmin) && (
-                  <ProgressLink href={`/community/${id}/progress`} title="Progresul membrilor"
-                    sub="Cine are nevoie de obiective sau exerciții" />
-                )}
+            {/* Coaches: members' progress overview (own plan is the header icon) */}
+            {isMember && can(myRole, 'viewMemberFile', isSuperAdmin) && (
+              <div className="mb-4">
+                <ProgressLink href={`/community/${id}/progress`} title="Progresul membrilor"
+                  sub="Cine are nevoie de obiective sau exerciții" />
               </div>
             )}
 
@@ -1106,7 +1113,7 @@ export default function CommunityDetailPage() {
                   className="relative flex items-center gap-3 px-4 cursor-pointer active:bg-white/5 transition-colors"
                   style={{
                     minHeight: 64,
-                    backgroundColor: isMe ? 'rgba(30,215,95,0.06)' : 'transparent',
+                    backgroundColor: isMe ? 'rgba(var(--accent-rgb), 0.06)' : 'transparent',
                   }}
                   onClick={() => setMemberSheetTarget(m)}
                 >

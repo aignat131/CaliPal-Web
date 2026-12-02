@@ -96,3 +96,28 @@ describe('parks', () => {
     await assertFails(updateDoc(doc(as('bob'), 'parks', 'p1'), { communityId: 'c1' }))
   })
 })
+
+describe('community hardening (Dec 2026)', () => {
+  it('memberCount can only be set to a sane integer by non-admins', async () => {
+    const ref = doc(as('bob'), 'communities', 'c1')
+    await assertSucceeds(updateDoc(ref, { memberCount: 2 }))
+    await assertFails(updateDoc(ref, { memberCount: -5 }))
+    await assertFails(updateDoc(ref, { memberCount: 'lots' }))
+  })
+
+  it('a post cannot be re-attributed to someone else', async () => {
+    await env.withSecurityRulesDisabled(async ctx => {
+      await setDoc(doc(ctx.firestore(), 'communities', 'c1', 'posts', 'p1'), { authorId: 'bob', content: 'x', createdAt: t0 })
+    })
+    await assertSucceeds(updateDoc(doc(as('bob'), 'communities', 'c1', 'posts', 'p1'), { content: 'y' }))
+    await assertFails(updateDoc(doc(as('bob'), 'communities', 'c1', 'posts', 'p1'), { authorId: 'ana' }))
+    await assertFails(updateDoc(doc(as('ana'), 'communities', 'c1', 'posts', 'p1'), { authorId: 'ana' }))
+  })
+
+  it("a community admin cannot write the kicked user's profile (kick goes through the API)", async () => {
+    await env.withSecurityRulesDisabled(async ctx => {
+      await setDoc(doc(ctx.firestore(), 'users', 'bob'), { uid: 'bob', joinedCommunityIds: ['c1'], createdAt: t0 })
+    })
+    await assertFails(updateDoc(doc(as('ana'), 'users', 'bob'), { joinedCommunityIds: [] }))
+  })
+})

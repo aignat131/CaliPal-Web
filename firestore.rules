@@ -169,7 +169,10 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.joinedCommunityIds.size() < 10;
       allow update: if isCommunityAdmin(communityId) || isSuperAdmin() ||
-        (isAuth() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberCount']));
+        (isAuth() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberCount'])
+          && request.resource.data.memberCount is int
+          && request.resource.data.memberCount >= 0
+          && request.resource.data.memberCount <= 100000);
       allow delete: if isSuperAdmin();
 
       match /members/{uid} {
@@ -349,13 +352,16 @@ service cloud.firestore {
           && request.resource.data.content is string
           && request.resource.data.content.size() <= 2000
           && request.resource.data.createdAt == request.time;
-        allow update: if isAuth() && (
-          request.auth.uid == resource.data.authorId ||
-          isCommunityStaff(communityId) ||
-          isSuperAdmin() ||
-          (isCommunityMember(communityId) &&
-            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['commentsCount']))
-        );
+        // Nobody re-attributes a post (authorId/createdAt are fixed)
+        allow update: if isAuth()
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['authorId', 'createdAt'])
+          && (
+            request.auth.uid == resource.data.authorId ||
+            isCommunityStaff(communityId) ||
+            isSuperAdmin() ||
+            (isCommunityMember(communityId) &&
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['commentsCount']))
+          );
         allow delete: if isAuth() && (
           request.auth.uid == resource.data.authorId ||
           isCommunityStaff(communityId) ||

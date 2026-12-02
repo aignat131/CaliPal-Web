@@ -16,6 +16,9 @@ import { useT } from '@/lib/context/LanguageContext'
 import { parseTrainingDateTime, formatTrainingDate, compareTrainingDatesAsc } from '@/lib/utils/trainingDateTime'
 import { HomeFeed } from './_components/HomeFeed'
 import { FriendsActivity } from './_components/FriendsActivity'
+import { TodayPlanCards } from './_components/TodayPlanCard'
+import { callApi, apiErrorMessage } from '@/lib/schedule/client'
+import { useToast } from '@/lib/context/ToastContext'
 
 export default function HomePage() {
   const { user, loading: authLoading, isSuperAdmin } = useAuth()
@@ -54,7 +57,9 @@ export default function HomePage() {
     if (!favId) { setLatestFavTraining(null); return }
 
     const unsubTraining = onSnapshot(
-      query(collection(db, 'communities', favId, 'trainings'), orderBy('timeStart', 'desc'), limit(30)),
+      // timeStart is "dd/MM/yyyy HH:mm" — ordering by it sorts by day-of-month, so take the
+      // most recently created ones and pick the next upcoming client-side.
+      query(collection(db, 'communities', favId, 'trainings'), orderBy('createdAt', 'desc'), limit(40)),
       snap => {
         if (snap.empty) { setLatestFavTraining(null); return }
         const now = new Date()
@@ -76,7 +81,7 @@ export default function HomePage() {
 
   // Joined communities
   useEffect(() => {
-    if (!userDoc?.joinedCommunityIds?.length) return
+    if (!userDoc?.joinedCommunityIds?.length) { setJoinedCommunities([]); return }
     const ids = userDoc.joinedCommunityIds.slice(0, 10)
     Promise.all(
       ids.map(id =>
@@ -84,7 +89,7 @@ export default function HomePage() {
           snap.exists() ? ({ id: snap.id, ...snap.data() } as CommunityDoc) : null
         )
       )
-    ).then(results => setJoinedCommunities(results.filter(Boolean) as CommunityDoc[]))
+    ).then(results => setJoinedCommunities(results.filter(Boolean) as CommunityDoc[])).catch(() => {})
   }, [userDoc?.joinedCommunityIds])
 
   const storedName = userDoc?.displayName
@@ -143,6 +148,9 @@ export default function HomePage() {
           </div>
         </div>
 
+        {/* Today's workout from the coach's weekly plan */}
+        {user && <TodayPlanCards uid={user.uid} communities={joinedCommunities} />}
+
         {/* Latest training from favorite community */}
         {latestFavTraining && userDoc?.favoriteCommunityId && user && (
           <FavTrainingCard
@@ -176,6 +184,7 @@ export default function HomePage() {
 
 function FavTrainingCard({ training, favId, uid, userName, userPhoto }: { training: PlannedTraining; favId: string; uid: string; userName: string; userPhoto: string | null }) {
   const t = useT()
+  const { showToast } = useToast()
   const [localRsvp, setLocalRsvp] = useState<'GOING' | 'MAYBE' | 'NOT_GOING' | null>(null)
   const myRsvp = localRsvp ?? (training.rsvps?.[uid] ?? null)
 
@@ -196,7 +205,13 @@ function FavTrainingCard({ training, favId, uid, userName, userPhoto }: { traini
   const previewMembers = goingMembers.slice(0, PREVIEW)
 
   async function setRsvp(value: 'GOING' | 'MAYBE' | 'NOT_GOING') {
+    const prev = localRsvp
     setLocalRsvp(value)
+    if (typeof training.capacity === 'number') {
+      const res = await callApi(`/api/community/${favId}/trainings/${training.id}/rsvp`, { status: value })
+      if (!res.ok) { setLocalRsvp(prev); showToast(apiErrorMessage(res.reason), 'error') }
+      return
+    }
     try {
       const nameUpdate = value === 'GOING' && userName
         ? { [`rsvpNames.${uid}`]: userName }
@@ -209,9 +224,9 @@ function FavTrainingCard({ training, favId, uid, userName, userPhoto }: { traini
         ...nameUpdate,
         ...photoUpdate,
       })
-    } catch (e) {
-      setLocalRsvp(null)
-      console.error('[RSVP] update failed', e)
+    } catch {
+      setLocalRsvp(prev)
+      showToast('Nu am putut salva răspunsul.', 'error')
     }
   }
 
@@ -292,9 +307,9 @@ function FavTrainingCard({ training, favId, uid, userName, userPhoto }: { traini
       )}
 
       {/* RSVP buttons */}
-      <div className="flex gap-2" onClick={e => e.preventDefault()}>
+      <div className="flex gap-2" onClick={e => { e.preventDefault(); e.stopPropagation() }}>
         <button
-          onPointerDown={() => setRsvp('GOING')}
+          onClick={() => void setRsvp('GOING')}
           className="flex-1 h-9 rounded-xl flex items-center justify-center gap-1.5 text-xs font-bold transition-colors"
           style={myRsvp === 'GOING'
             ? { backgroundColor: 'var(--accent)', color: '#000' }
@@ -303,7 +318,7 @@ function FavTrainingCard({ training, favId, uid, userName, userPhoto }: { traini
           <Check size={13} /> {t('home.rsvp_going')}
         </button>
         <button
-          onPointerDown={() => setRsvp('MAYBE')}
+          onClick={() => void setRsvp('MAYBE')}
           className="flex-1 h-9 rounded-xl flex items-center justify-center gap-1.5 text-xs font-bold transition-colors"
           style={myRsvp === 'MAYBE'
             ? { backgroundColor: '#F59E0B', color: '#000' }
@@ -312,7 +327,7 @@ function FavTrainingCard({ training, favId, uid, userName, userPhoto }: { traini
           <HelpCircle size={13} /> {t('home.rsvp_maybe')}
         </button>
         <button
-          onPointerDown={() => setRsvp('NOT_GOING')}
+          onClick={() => void setRsvp('NOT_GOING')}
           className="flex-1 h-9 rounded-xl flex items-center justify-center gap-1.5 text-xs font-bold transition-colors"
           style={myRsvp === 'NOT_GOING'
             ? { backgroundColor: '#EF4444', color: '#fff' }
