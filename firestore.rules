@@ -97,6 +97,14 @@ service cloud.firestore {
         && request.resource.data.exercises.size() <= 100;
     }
 
+    match /app_config/quotes {
+      allow read: if true;
+      allow write: if isSuperAdmin()
+        && request.resource.data.keys().hasOnly(['quotes', 'updatedAt', 'updatedBy'])
+        && request.resource.data.quotes is list
+        && request.resource.data.quotes.size() <= 500;
+    }
+
     // ── Users ─────────────────────────────────────────────────────────────────
     match /users/{uid} {
       allow read: if isAuth();

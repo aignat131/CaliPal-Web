@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/lib/hooks/useAuth'
-import { ArrowLeft, MapPin, Trophy, Users, BadgeCheck, Dumbbell, MessageSquare, Shield, BookOpen, Medal } from 'lucide-react'
+import { ArrowLeft, MapPin, Trophy, Users, BadgeCheck, Dumbbell, MessageSquare, Shield, BookOpen, Medal, Quote } from 'lucide-react'
 
 import { ParksTab } from './_components/ParksTab'
 import { ChallengesTab } from './_components/ChallengesTab'
@@ -15,8 +15,9 @@ import { FeedbackTab } from './_components/FeedbackTab'
 import { TrainingsBackupTab } from './_components/TrainingsBackupTab'
 import { ProgramsTab } from './_components/ProgramsTab'
 import { PRExercisesTab } from './_components/PRExercisesTab'
+import { QuotesTab } from './_components/QuotesTab'
 
-type AdminTab = 'parks' | 'challenges' | 'communities' | 'park_requests' | 'verifications' | 'exercises' | 'feedback' | 'trainings' | 'programs' | 'pr_exercises'
+type AdminTab = 'parks' | 'challenges' | 'communities' | 'park_requests' | 'verifications' | 'exercises' | 'feedback' | 'trainings' | 'programs' | 'pr_exercises' | 'quotes'
 
 export default function AdminPage() {
   const { user, isSuperAdmin } = useAuth()
@@ -59,6 +60,7 @@ export default function AdminPage() {
             ['trainings', 'Antrenamente', <Shield key="tr" size={12} />],
             ['programs', 'Programe', <BookOpen key="pg" size={12} />],
             ['pr_exercises', 'Exerciții PR', <Medal key="pr" size={12} />],
+            ['quotes', 'Citate', <Quote key="q" size={12} />],
           ] as [AdminTab, string, React.ReactNode][]).map(([t, label, icon]) => (
             <button key={t} onClick={() => setTab(t)}
               className={`h-8 px-3 rounded-full text-[11px] font-bold flex items-center gap-1 transition-colors ${
@@ -79,6 +81,7 @@ export default function AdminPage() {
         {tab === 'trainings' && <TrainingsBackupTab />}
         {tab === 'programs' && <ProgramsTab />}
         {tab === 'pr_exercises' && <PRExercisesTab />}
+        {tab === 'quotes' && <QuotesTab />}
       </div>
     </div>
   )

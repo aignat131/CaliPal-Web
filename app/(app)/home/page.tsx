@@ -17,6 +17,7 @@ import { parseTrainingDateTime, formatTrainingDate, compareTrainingDatesAsc } fr
 import { HomeFeed } from './_components/HomeFeed'
 import { FriendsActivity } from './_components/FriendsActivity'
 import { TodayPlanCards } from './_components/TodayPlanCard'
+import { QuoteOfTheDay } from './_components/QuoteOfTheDay'
 import { callApi, apiErrorMessage } from '@/lib/schedule/client'
 import { useToast } from '@/lib/context/ToastContext'
 
@@ -147,6 +148,9 @@ export default function HomePage() {
             {user && <NotificationBell uid={user.uid} />}
           </div>
         </div>
+
+        {/* Quote of the day */}
+        {user && <QuoteOfTheDay />}
 
         {/* Today's workout from the coach's weekly plan */}
         {user && <TodayPlanCards uid={user.uid} communities={joinedCommunities} />}

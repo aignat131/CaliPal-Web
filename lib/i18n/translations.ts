@@ -110,6 +110,7 @@ const T: Record<string, { RO: string; EN: string }> = {
 
   // ── Home Page ────────────────────────────────────────────────────────────────
   'home.title':                { RO: 'Acasă',           EN: 'Home' },
+  'home.quote_of_day':         { RO: 'CITATUL ZILEI',   EN: 'QUOTE OF THE DAY' },
   'home.greeting_morning':     { RO: 'Bună dimineața',  EN: 'Good morning' },
   'home.greeting_afternoon':   { RO: 'Bună ziua',       EN: 'Good afternoon' },
   'home.greeting_evening':     { RO: 'Bună seara',      EN: 'Good evening' },
