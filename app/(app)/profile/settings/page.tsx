@@ -97,7 +97,7 @@ export default function SettingsPage() {
   const [bSubjectEn, setBSubjectEn] = useState('')
   const [bBodyEn,    setBBodyEn]    = useState('')
   const [bSending,  setBSending]  = useState(false)
-  const [bResult,   setBResult]   = useState<{ sent: number } | null>(null)
+  const [bResult,   setBResult]   = useState<{ sent: number; failed: number } | null>(null)
   const [bError,    setBError]    = useState('')
   const [bConfirm,  setBConfirm]  = useState(false)
 
@@ -189,7 +189,7 @@ export default function SettingsPage() {
       })
       const data = await res.json()
       if (!data.ok) throw new Error(data.reason ?? 'failed')
-      setBResult({ sent: data.sent })
+      setBResult({ sent: data.sent, failed: data.failed ?? 0 })
       setBSubject('')
       setBBody('')
       setBSubjectEn('')
@@ -489,9 +489,14 @@ export default function SettingsPage() {
                 <div className="flex items-center gap-2 p-3 rounded-xl mb-3 border border-brand-green/30"
                   style={{ backgroundColor: 'rgba(var(--accent-rgb), 0.06)' }}>
                   <CheckCircle size={15} className="text-brand-green flex-shrink-0" />
-                  <p className="text-xs font-semibold text-brand-green">
-                    {t('settings.broadcast_sent', { n: bResult.sent })}
-                  </p>
+                  <div>
+                    <p className="text-xs font-semibold text-brand-green">
+                      {t('settings.broadcast_sent', { n: bResult.sent })}
+                    </p>
+                    {bResult.failed > 0 && (
+                      <p className="text-xs text-amber-300/90 mt-1">{t('settings.broadcast_failed', { n: bResult.failed })}</p>
+                    )}
+                  </div>
                 </div>
               )}
 

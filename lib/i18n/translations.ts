@@ -244,6 +244,7 @@ const T: Record<string, { RO: string; EN: string }> = {
   'settings.broadcast_body_ph':     { RO: 'Conținutul emailului…', EN: 'Email body…' },
   'settings.broadcast_send':        { RO: 'Trimite către toți',  EN: 'Send to all' },
   'settings.broadcast_confirm':     { RO: 'Ești sigur? Emailul va fi trimis la toți utilizatorii cu noutăți activate.', EN: 'Are you sure? This email will be sent to all users with news notifications enabled.' },
+  'settings.broadcast_failed':      { RO: '{n} adrese invalide nu au primit emailul.', EN: '{n} invalid addresses did not get the email.' },
   'settings.broadcast_sent':        { RO: 'Trimis către {n} utilizatori!', EN: 'Sent to {n} users!' },
   'settings.broadcast_error':       { RO: 'Ceva a mers greșit. Încearcă din nou.', EN: 'Something went wrong. Try again.' },
   'settings.section_location':{ RO: 'LOCAȚIE',          EN: 'LOCATION' },

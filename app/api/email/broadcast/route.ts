@@ -68,9 +68,13 @@ export async function POST(req: NextRequest) {
     }
 
     // ── 4. Send in batches of 50 (Resend batch limit) ─────────────────────────
+    // Resend rejects a whole batch if one address is bad, and reports it as
+    // { error } rather than throwing. A failed batch is retried one by one so
+    // only the bad addresses are skipped.
     const resend = new Resend(process.env.RESEND_API_KEY)
     const MAIL_BATCH = 50
     let sent = 0
+    let failed = 0
 
     for (let i = 0; i < targets.length; i += MAIL_BATCH) {
       const slice = targets.slice(i, i + MAIL_BATCH)
@@ -85,15 +89,28 @@ export async function POST(req: NextRequest) {
           html: broadcastEmailHtml({ lang, recipientName: displayName, subject: s, body: b, appUrl: APP_URL }),
         }
       })
+      let batchOk = false
       try {
-        await resend.batch.send(emails)
-        sent += slice.length
+        const { error } = await resend.batch.send(emails)
+        if (error) console.error('[email/broadcast] batch rejected, retrying one by one:', error.message)
+        else batchOk = true
       } catch (err) {
-        console.error('[email/broadcast] batch error:', err)
+        console.error('[email/broadcast] batch error, retrying one by one:', err)
+      }
+      if (batchOk) { sent += slice.length; continue }
+      for (const mail of emails) {
+        try {
+          const { error } = await resend.emails.send(mail)
+          if (error) { failed++; console.error('[email/broadcast] skipped one address:', error.message) }
+          else sent++
+        } catch (err) {
+          failed++
+          console.error('[email/broadcast] send error:', err)
+        }
       }
     }
 
-    return NextResponse.json({ ok: true, sent, total: targets.length })
+    return NextResponse.json({ ok: true, sent, failed, total: targets.length })
   } catch (err) {
     console.error('[email/broadcast] error:', err)
     return NextResponse.json({ ok: false, reason: 'server-error' }, { status: 500 })
