@@ -4,7 +4,7 @@ import {
 } from 'firebase/firestore'
 import type { User } from 'firebase/auth'
 import { db } from '@/lib/firebase/firestore'
-import { type PRRecord, PR_EXERCISE_BY_ID, compareRank, recordId } from './exercises'
+import { type PRRecord, PR_EXERCISE_BY_ID, cleanFavorites, compareRank, recordId } from './exercises'
 
 const col = () => collection(db, 'records')
 const toRecord = (d: { id: string; data: () => Record<string, unknown> }) =>
@@ -104,4 +104,14 @@ export async function getMyRank(exerciseId: string, score: number, womenOnly: bo
 export async function getRecentPRs(): Promise<PRRecord[]> {
   const snap = await getDocs(query(col(), orderBy('updatedAt', 'desc'), limit(40)))
   return snap.docs.map(toRecord)
+}
+
+/** The user's pinned PR exercises (shown first in the exercise chips). */
+export async function getFavoriteExercises(uid: string): Promise<string[]> {
+  const snap = await getDoc(doc(db, 'users', uid))
+  return cleanFavorites(snap.data()?.favoritePRExercises)
+}
+
+export async function saveFavoriteExercises(uid: string, ids: string[]): Promise<void> {
+  await updateDoc(doc(db, 'users', uid), { favoritePRExercises: cleanFavorites(ids) })
 }

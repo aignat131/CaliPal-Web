@@ -2,15 +2,18 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Crown, Medal, Award, Flame, Plus, Trophy, ExternalLink, Share2, TrendingUp } from 'lucide-react'
+import { Crown, Medal, Award, Flame, Plus, Trophy, ExternalLink, Share2, TrendingUp, Star } from 'lucide-react'
 import { useAuth } from '@/lib/hooks/useAuth'
 import { useLanguage } from '@/lib/context/LanguageContext'
 import { useToast } from '@/lib/context/ToastContext'
 import { UserAvatar } from '@/components/ui/UserAvatar'
 import {
-  PR_EXERCISES, PR_EXERCISE_BY_ID, type PRCategory, type PRRecord, exerciseName, formatScore,
+  PR_EXERCISES, PR_EXERCISE_BY_ID, MAX_FAVORITES, type PRCategory, type PRRecord, exerciseName, formatScore,
+  orderWithFavorites, toggleFavorite,
 } from '@/lib/records/exercises'
-import { getLeaderboard, getMyPRs, getMyRank, getRecentPRs, toggleFire } from '@/lib/records/api'
+import {
+  getFavoriteExercises, getLeaderboard, getMyPRs, getMyRank, getRecentPRs, saveFavoriteExercises, toggleFire,
+} from '@/lib/records/api'
 import { AddPRSheet, CAT_COLOR } from './_components/AddPRSheet'
 
 type View = 'mine' | 'ranks' | 'recent'
@@ -26,6 +29,42 @@ export default function RecordsPage() {
   const [mineLoading, setMineLoading] = useState(true)
   const [sheet, setSheet] = useState<{ exerciseId?: string } | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
+  const { showToast } = useToast()
+  // Pinned exercises — shown first in the exercise chips and the Add PR picker
+  const [favorites, setFavorites] = useState<string[]>([])
+  const [favoritesLoaded, setFavoritesLoaded] = useState(false)
+  const favoritesRef = useRef<string[]>([])
+  const favSaving = useRef(Promise.resolve())
+
+  useEffect(() => {
+    if (!user) return
+    let cancelled = false
+    getFavoriteExercises(user.uid)
+      .then(f => { if (!cancelled) { favoritesRef.current = f; setFavorites(f) } })
+      .catch(() => { /* no favourites shown */ })
+      .finally(() => { if (!cancelled) setFavoritesLoaded(true) })
+    return () => { cancelled = true }
+  }, [user])
+
+  const onToggleFavorite = useCallback((exerciseId: string) => {
+    if (!user) return
+    const prev = favoritesRef.current
+    const next = toggleFavorite(prev, exerciseId)
+    if (!next) {
+      showToast(t('prs.fav_limit', { n: MAX_FAVORITES }), 'error')
+      return
+    }
+    favoritesRef.current = next
+    setFavorites(next)
+    // Saves run one after another so quick taps land in order
+    favSaving.current = favSaving.current
+      .then(() => saveFavoriteExercises(user.uid, next))
+      .catch(() => {
+        favoritesRef.current = prev
+        setFavorites(prev)
+        showToast(t('prs.fav_error'), 'error')
+      })
+  }, [user, showToast, t])
 
   useEffect(() => {
     try {
@@ -98,14 +137,18 @@ export default function RecordsPage() {
       {view === 'mine' && (
         <MineView records={mine} loading={mineLoading} onEdit={id => setSheet({ exerciseId: id })} onAdd={() => setSheet({})} />
       )}
-      {view === 'ranks' && <RanksView uid={user.uid} mineMap={mineMap} refreshKey={refreshKey} onAdd={id => setSheet({ exerciseId: id })} />}
+      {view === 'ranks' && (
+        <RanksView uid={user.uid} mineMap={mineMap} refreshKey={refreshKey} onAdd={id => setSheet({ exerciseId: id })}
+          favorites={favorites} favoritesLoaded={favoritesLoaded} onToggleFavorite={onToggleFavorite} />
+      )}
       {view === 'recent' && <RecentView uid={user.uid} refreshKey={refreshKey} />}
 
       {sheet && (
         <AddPRSheet
           user={user}
           mine={mineMap}
-          initialExerciseId={sheet.exerciseId}
+          initialExerciseId={sheet.exerciseId ?? favorites[0]}
+          favorites={favorites}
           onClose={() => setSheet(null)}
           onSaved={onSaved}
         />
@@ -162,8 +205,9 @@ const PODIUM = [
   { Icon: Award, color: '#D97706' },
 ]
 
-function RanksView({ uid, mineMap, refreshKey, onAdd }: {
+function RanksView({ uid, mineMap, refreshKey, onAdd, favorites, favoritesLoaded, onToggleFavorite }: {
   uid: string; mineMap: Map<string, PRRecord>; refreshKey: number; onAdd: (exerciseId: string) => void
+  favorites: string[]; favoritesLoaded: boolean; onToggleFavorite: (exerciseId: string) => void
 }) {
   const { t, lang } = useLanguage()
   const [exerciseId, setExerciseId] = useState(PR_EXERCISES[0].id)
@@ -174,18 +218,37 @@ function RanksView({ uid, mineMap, refreshKey, onAdd }: {
   const [myRank, setMyRank] = useState<number | null>(null)
   const [retry, setRetry] = useState(0)
   const activeChip = useRef<HTMLButtonElement>(null)
+  const chipsRef = useRef<HTMLDivElement>(null)
+  const hasStoredPick = useRef(false)
 
   useEffect(() => {
     try {
       const e = localStorage.getItem(RANK_EX_KEY)
-      if (e && PR_EXERCISE_BY_ID.has(e)) setExerciseId(e)
+      if (e && PR_EXERCISE_BY_ID.has(e)) { setExerciseId(e); hasStoredPick.current = true }
       setWomenOnly(localStorage.getItem(WOMEN_KEY) === '1')
     } catch { /* */ }
   }, [])
 
+  // No exercise picked before → open on the first favourite
+  const favDefaulted = useRef(false)
   useEffect(() => {
-    activeChip.current?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
-  }, [exerciseId])
+    if (!favoritesLoaded || favDefaulted.current) return
+    favDefaulted.current = true
+    if (!hasStoredPick.current && favorites.length) setExerciseId(favorites[0])
+  }, [favoritesLoaded, favorites])
+
+  // Keep the selected chip in view. Scroll only the chip row (scrollIntoView
+  // would also scroll the page).
+  useEffect(() => {
+    const row = chipsRef.current
+    const chip = activeChip.current
+    if (!row || !chip) return
+    row.scrollTo({ left: chip.offsetLeft - row.clientWidth / 2 + chip.clientWidth / 2, behavior: 'smooth' })
+  }, [exerciseId, favorites])
+
+  const chips = useMemo(() => orderWithFavorites(favorites), [favorites])
+  const favSet = useMemo(() => new Set(favorites), [favorites])
+  const isFav = favSet.has(exerciseId)
 
   const myRecord = mineMap.get(exerciseId)
   useEffect(() => {
@@ -222,27 +285,40 @@ function RanksView({ uid, mineMap, refreshKey, onAdd }: {
   return (
     <div>
       {/* Exercise chips */}
-      <div className="flex gap-1.5 overflow-x-auto pb-2 -mx-4 px-4 scrollbar-hide">
-        {PR_EXERCISES.map(e => {
+      <div ref={chipsRef} className="relative flex items-center gap-1.5 overflow-x-auto pb-2 -mx-4 px-4 scrollbar-hide">
+        {chips.map((e, i) => {
           const active = e.id === exerciseId
+          const fav = favSet.has(e.id)
+          const lastFav = fav && i === favorites.length - 1 && favorites.length < chips.length
           return (
-            <button key={e.id} ref={active ? activeChip : undefined} onClick={() => pick(e.id)}
-              className={`flex-shrink-0 h-8 px-3.5 rounded-full text-[11px] font-bold transition-colors ${active ? 'text-black' : 'text-white/55 bg-white/5'}`}
-              style={active ? { backgroundColor: CAT_COLOR[e.category] } : undefined}>
-              {e.name[lang]}
-            </button>
+            <span key={e.id} className="contents">
+              <button ref={active ? activeChip : undefined} onClick={() => pick(e.id)} aria-pressed={active}
+                className={`flex-shrink-0 h-8 px-3.5 rounded-full text-[11px] font-bold transition-colors flex items-center gap-1 ${active ? 'text-black' : 'text-white/55 bg-white/5'}`}
+                style={active ? { backgroundColor: CAT_COLOR[e.category] } : undefined}>
+                {fav && <Star size={10} className={`fill-current ${active ? '' : 'text-yellow-400'}`} aria-label={t('prs.favorite')} />}
+                {e.name[lang]}
+              </button>
+              {lastFav && <span aria-hidden className="flex-shrink-0 w-px h-5 bg-white/12 mx-0.5" />}
+            </span>
           )
         })}
       </div>
 
-      {/* All / Women */}
-      <div className="flex gap-1.5 mt-1 mb-3">
+      {/* All / Women · favourite toggle for the selected exercise */}
+      <div className="flex items-center gap-1.5 mt-1 mb-3">
         {[false, true].map(w => (
           <button key={String(w)} onClick={() => setWomen(w)}
             className={`h-7 px-3 rounded-full text-[11px] font-bold ${womenOnly === w ? 'bg-white text-black' : 'bg-white/5 text-white/45'}`}>
             {w ? t('prs.women') : t('prs.all')}
           </button>
         ))}
+        <button onClick={() => onToggleFavorite(exerciseId)} aria-pressed={isFav}
+          aria-label={isFav ? t('prs.fav_remove') : t('prs.fav_add')} title={isFav ? t('prs.fav_remove') : t('prs.fav_add')}
+          className={`ml-auto h-7 px-3 rounded-full text-[11px] font-bold flex items-center gap-1 transition-colors ${
+            isFav ? 'bg-yellow-400/15 text-yellow-400' : 'bg-white/5 text-white/45 hover:text-white/70'}`}>
+          <Star size={12} className={isFav ? 'fill-current' : ''} />
+          {t('prs.favorite')}
+        </button>
       </div>
 
       {loading ? <Spinner /> : failed ? (

@@ -55,3 +55,27 @@ describe('compareRank', () => {
     expect(list.map(x => [x.score, x.updatedAt!.toMillis()])).toEqual([[20, 1], [20, 5], [10, 3], [5, 0]])
   })
 })
+
+describe('favourite exercises', () => {
+  it('puts favourites first in the order picked, keeps the rest in order', async () => {
+    const { orderWithFavorites } = await import('../exercises')
+    const ids = orderWithFavorites(['planche', 'dips']).map(e => e.id)
+    expect(ids.slice(0, 3)).toEqual(['planche', 'dips', 'pull-ups'])
+    expect(ids).toHaveLength(PR_EXERCISES.length)
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+
+  it('cleans stored values: unknown ids, duplicates, junk', async () => {
+    const { cleanFavorites } = await import('../exercises')
+    expect(cleanFavorites(['dips', 'nope', 'dips', 3, 'l-sit'])).toEqual(['dips', 'l-sit'])
+    expect(cleanFavorites('dips')).toEqual([])
+  })
+
+  it('toggles and respects the cap', async () => {
+    const { toggleFavorite, MAX_FAVORITES } = await import('../exercises')
+    expect(toggleFavorite(['dips'], 'dips')).toEqual([])
+    expect(toggleFavorite(['dips'], 'l-sit')).toEqual(['dips', 'l-sit'])
+    const full = PR_EXERCISES.slice(0, MAX_FAVORITES).map(e => e.id)
+    expect(toggleFavorite(full, PR_EXERCISES[MAX_FAVORITES].id)).toBeNull()
+  })
+})

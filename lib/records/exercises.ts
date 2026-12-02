@@ -114,3 +114,34 @@ export function compareRank(a: PRRecord, b: PRRecord): number {
 export function recordId(uid: string, exerciseId: string): string {
   return `${uid}_${exerciseId}`
 }
+
+/** Max favourites a user can pin (stored on users/{uid}.favoritePRExercises). */
+export const MAX_FAVORITES = 10
+
+/** Known, unique exercise ids from whatever is stored, capped. */
+export function cleanFavorites(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return []
+  const out: string[] = []
+  for (const id of raw) {
+    if (typeof id === 'string' && PR_EXERCISE_BY_ID.has(id) && !out.includes(id)) out.push(id)
+    if (out.length >= MAX_FAVORITES) break
+  }
+  return out
+}
+
+/** Favourites first (in the order they were picked), then the rest in the usual order. */
+export function orderWithFavorites(favorites: string[], list: PRExercise[] = PR_EXERCISES): PRExercise[] {
+  const fav = new Set(favorites)
+  const byId = new Map(list.map(e => [e.id, e]))
+  return [
+    ...favorites.map(id => byId.get(id)).filter((e): e is PRExercise => !!e),
+    ...list.filter(e => !fav.has(e.id)),
+  ]
+}
+
+/** Add or remove one favourite; adding past the cap is refused (returns null). */
+export function toggleFavorite(favorites: string[], id: string): string[] | null {
+  if (favorites.includes(id)) return favorites.filter(x => x !== id)
+  if (favorites.length >= MAX_FAVORITES) return null
+  return [...favorites, id]
+}

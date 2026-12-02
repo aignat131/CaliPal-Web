@@ -2,13 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { User } from 'firebase/auth'
-import { Search, X, Trash2 } from 'lucide-react'
+import { Search, X, Trash2, Star } from 'lucide-react'
 import { useLanguage } from '@/lib/context/LanguageContext'
 import { useToast } from '@/lib/context/ToastContext'
 import { useFocusTrap } from '@/lib/hooks/useFocusTrap'
 import {
   PR_EXERCISES, PR_EXERCISE_BY_ID, type PRCategory, type PRRecord,
-  cleanVideoUrl, formatScore, parseScore,
+  cleanVideoUrl, formatScore, parseScore, orderWithFavorites,
 } from '@/lib/records/exercises'
 import { savePR, deletePR } from '@/lib/records/api'
 
@@ -19,12 +19,14 @@ export const CAT_COLOR: Record<PRCategory, string> = {
 }
 
 export function AddPRSheet({
-  user, mine, initialExerciseId, onClose, onSaved,
+  user, mine, initialExerciseId, favorites = [], onClose, onSaved,
 }: {
   user: User
   /** The user's current PRs, keyed by exerciseId */
   mine: Map<string, PRRecord>
   initialExerciseId?: string
+  /** Pinned exercises, listed first */
+  favorites?: string[]
   onClose: () => void
   onSaved: () => void
 }) {
@@ -61,9 +63,10 @@ export function AddPRSheet({
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
-    if (!q) return PR_EXERCISES
-    return PR_EXERCISES.filter(e => e.name.RO.toLowerCase().includes(q) || e.name.EN.toLowerCase().includes(q))
-  }, [search])
+    const list = orderWithFavorites(favorites)
+    if (!q) return list
+    return list.filter(e => e.name.RO.toLowerCase().includes(q) || e.name.EN.toLowerCase().includes(q))
+  }, [search, favorites])
 
   async function submit(correction = false) {
     if (busyRef.current) return
@@ -155,7 +158,9 @@ export function AddPRSheet({
                 className={`w-full flex items-center justify-between px-3.5 py-2.5 text-sm text-left transition-colors ${active ? 'bg-brand-green/10 text-white' : 'text-white/70'}`}
               >
                 <span className="flex items-center gap-2 min-w-0">
-                  <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ backgroundColor: CAT_COLOR[e.category] }} />
+                  {favorites.includes(e.id)
+                    ? <Star size={11} className="flex-shrink-0 text-yellow-400 fill-current" />
+                    : <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ backgroundColor: CAT_COLOR[e.category] }} />}
                   <span className="truncate">{e.name[lang]}</span>
                 </span>
                 {has && <span className="text-[11px] font-bold text-white/40 flex-shrink-0">{formatScore(e.category, has.score, lang)}</span>}
