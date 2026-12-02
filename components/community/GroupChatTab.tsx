@@ -10,6 +10,7 @@ import {
 import { db } from '@/lib/firebase/firestore'
 import type { CommunityMember, MemberRole } from '@/types'
 import { Send, Pin, Trash2, Megaphone } from 'lucide-react'
+import EmojiButton from '@/components/chat/EmojiButton'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -533,7 +534,7 @@ export function GroupChatTab({
       )}
 
       {/* Input bar */}
-      <div className="flex items-center gap-2 px-4 py-3 border-t border-white/8 flex-shrink-0"
+      <div className="relative flex items-center gap-2 px-4 py-3 border-t border-white/8 flex-shrink-0"
         style={{ backgroundColor: 'var(--app-bg)' }}>
         {isAdmin && (
           <button
@@ -546,6 +547,7 @@ export function GroupChatTab({
             <Megaphone size={15} className={announcementMode ? 'text-amber-400' : 'text-white/40'} />
           </button>
         )}
+        <EmojiButton inputRef={inputRef} value={text} onChange={handleTextChange} />
         <div className="relative flex-1">
           <input
             ref={inputRef}

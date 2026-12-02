@@ -17,6 +17,7 @@ import { uploadChatImage } from '@/lib/firebase/storage'
 import type { ChatMessage, ConversationDoc } from '@/types'
 import Link from 'next/link'
 import { ArrowLeft, Send, Check, CheckCheck, X, ImagePlus } from 'lucide-react'
+import EmojiButton from '@/components/chat/EmojiButton'
 import { useLanguage } from '@/lib/context/LanguageContext'
 import { SkeletonMessages } from '@/components/ui/SkeletonLoaders'
 
@@ -100,6 +101,7 @@ export default function ChatDetailPage() {
   const oldestDocRef = useRef<QueryDocumentSnapshot<DocumentData> | null>(null)
   const [otherPhoto, setOtherPhoto] = useState('')
   const [text, setText] = useState('')
+  const textInputRef = useRef<HTMLInputElement>(null)
   const [sending, setSending] = useState(false)
   const [loading, setLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
@@ -694,7 +696,7 @@ export default function ChatDetailPage() {
       )}
 
       {/* Input bar */}
-      <div className="flex items-center gap-2 px-4 py-3 border-t border-white/8 flex-shrink-0"
+      <div className="relative flex items-center gap-2 px-4 py-3 border-t border-white/8 flex-shrink-0"
         style={{ backgroundColor: 'var(--app-bg)' }}>
         <button
           onClick={() => fileInputRef.current?.click()}
@@ -713,7 +715,9 @@ export default function ChatDetailPage() {
           className="hidden"
           onChange={handleImageSelect}
         />
+        <EmojiButton inputRef={textInputRef} value={text} onChange={v => { setText(v); handleTyping() }} />
         <input
+          ref={textInputRef}
           value={text}
           onChange={e => { setText(e.target.value); handleTyping() }}
           onKeyDown={e => e.key === 'Enter' && !e.shiftKey && sendMessage()}
