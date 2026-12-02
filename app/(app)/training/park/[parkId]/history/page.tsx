@@ -8,6 +8,7 @@ import type { PlannedTraining, ParkDoc } from '@/types'
 import { ArrowLeft, Calendar, Clock, MapPin, Dumbbell, Users, ChevronDown, ChevronUp } from 'lucide-react'
 import Link from 'next/link'
 import { useT } from '@/lib/context/LanguageContext'
+import { EquipmentLabel } from '@/components/equipment/EquipmentIcon'
 
 function parseDateTime(str: string | undefined, fallbackDate?: string): Date | null {
   if (!str) {
@@ -131,7 +132,7 @@ function TrainingCard({
                     <span key={i}
                       className="px-2 py-0.5 rounded-full text-[10px] font-semibold"
                       style={{ backgroundColor: 'rgba(var(--accent-rgb), 0.09)', color: 'var(--accent)', border: '1px solid rgba(var(--accent-rgb), 0.19)' }}>
-                      {eq}
+                      <EquipmentLabel value={eq} size={12} />
                     </span>
                   ))}
                 </div>

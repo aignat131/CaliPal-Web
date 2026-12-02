@@ -13,6 +13,7 @@ import {
 import { db } from '@/lib/firebase/firestore'
 import { auth } from '@/lib/firebase/auth'
 import { toAndroidDateTime } from './shared'
+import { EQUIPMENT_OPTIONS, EquipmentLabel } from '@/components/equipment/EquipmentIcon'
 
 export function AddTrainingForm({ communityId, userId, userName, isStaff, isAdmin, defaultLocation, firebaseUser, onClose }: {
   communityId: string; userId: string; userName: string; isStaff: boolean; isAdmin: boolean; defaultLocation?: string; firebaseUser: import('firebase/auth').User | null; onClose: () => void
@@ -35,12 +36,6 @@ export function AddTrainingForm({ communityId, userId, userName, isStaff, isAdmi
   const [exercises, setExercises] = useState<{ name: string; sets: string; repsPerSet: string }[]>([])
 
 
-  const EQUIPMENT_OPTIONS = [
-    { id: 'rings', label: '🪢 Inele' },
-    { id: 'elastic_bands', label: '🔁 Benzi elastice' },
-    { id: 'parallels', label: '⚙️ Paralele' },
-    { id: 'jump_rope', label: '🪝 Coardă de sărit' },
-  ]
   const [customEquipment, setCustomEquipment] = useState('')
 
   function toggleEquipment(id: string) {
@@ -264,7 +259,7 @@ export function AddTrainingForm({ communityId, userId, userName, isStaff, isAdmi
                     onChange={() => toggleEquipment(opt.id)}
                     className="accent-brand-green w-4 h-4"
                   />
-                  <span>{opt.label}</span>
+                  <EquipmentLabel value={opt.id} size={18} />
                 </label>
               ))}
               <input

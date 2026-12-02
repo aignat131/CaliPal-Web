@@ -14,6 +14,7 @@ import {
   Calendar, Clock, MapPin, Dumbbell, Users, User, Check, Trash2, Pencil,
 } from 'lucide-react'
 import Link from 'next/link'
+import { EquipmentLabel } from '@/components/equipment/EquipmentIcon'
 
 // ── Date helpers ──────────────────────────────────────────────────────────────
 
@@ -414,7 +415,7 @@ export default function StandaloneParkTrainingPage() {
               <div className="flex flex-wrap gap-2">
                 {training.equipment!.map(eq => (
                   <span key={eq} className="text-sm text-white/70 bg-white/8 rounded-xl px-3 py-1">
-                    {eq === 'rings' ? '🪢 Inele' : eq === 'elastic_bands' ? '🔁 Benzi elastice' : eq === 'parallels' ? '⚙️ Paralele' : eq === 'jump_rope' ? '🪝 Coardă de sărit' : eq}
+                    <EquipmentLabel value={eq} size={18} />
                   </span>
                 ))}
               </div>

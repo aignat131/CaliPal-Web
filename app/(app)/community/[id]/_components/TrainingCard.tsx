@@ -7,6 +7,7 @@ import { Trash2, Clock, MapPin, Dumbbell, User, Share2, Pencil } from 'lucide-re
 import { formatTrainingDate } from '@/lib/utils/trainingDateTime'
 import { toAndroidDateTime } from './shared'
 import { GuestAvatar, MemberAvatar } from './Avatars'
+import { EquipmentLabel } from '@/components/equipment/EquipmentIcon'
 
 export function toDateInputValue(str: string): string {
   const m = str?.match(/^(\d{2})\/(\d{2})\/(\d{4})/)
@@ -264,7 +265,7 @@ export function TrainingCard({ training, communityId, myUid, members, canLoad, c
             <div className="flex flex-wrap gap-1.5">
               {training.equipment!.map(eq => (
                 <span key={eq} className="text-xs text-white/70 bg-white/8 rounded-lg px-2 py-0.5">
-                  {eq === 'rings' ? '🪢 Inele' : eq === 'elastic_bands' ? '🔁 Benzi elastice' : eq === 'parallels' ? '⚙️ Paralele' : eq === 'jump_rope' ? '🪝 Coardă de sărit' : eq}
+                  <EquipmentLabel value={eq} size={14} />
                 </span>
               ))}
             </div>
