@@ -67,7 +67,10 @@ describe('favourite exercises', () => {
 
   it('cleans stored values: unknown ids, duplicates, junk', async () => {
     const { cleanFavorites } = await import('../exercises')
-    expect(cleanFavorites(['dips', 'nope', 'dips', 3, 'l-sit'])).toEqual(['dips', 'l-sit'])
+    const known = new Set(PR_EXERCISES.map(e => e.id))
+    expect(cleanFavorites(['dips', 'nope', 'dips', 3, 'l-sit'], known)).toEqual(['dips', 'l-sit'])
+    // Without a catalogue, unknown ids are kept (the admin may add them back)
+    expect(cleanFavorites(['dips', 'nope', 'dips', 3])).toEqual(['dips', 'nope'])
     expect(cleanFavorites('dips')).toEqual([])
   })
 
@@ -77,5 +80,39 @@ describe('favourite exercises', () => {
     expect(toggleFavorite(['dips'], 'l-sit')).toEqual(['dips', 'l-sit'])
     const full = PR_EXERCISES.slice(0, MAX_FAVORITES).map(e => e.id)
     expect(toggleFavorite(full, PR_EXERCISES[MAX_FAVORITES].id)).toBeNull()
+  })
+})
+
+describe('editable PR catalogue', () => {
+  it('normalizes the stored list: keeps order, drops bad/duplicate entries', async () => {
+    const { normalizeCatalog } = await import('../exercises')
+    const out = normalizeCatalog([
+      { id: 'dips', name: { RO: ' Dips ', EN: 'Dips' }, category: 'reps' },
+      { id: 'dips', name: { RO: 'Again', EN: 'Again' }, category: 'reps' },       // duplicate id
+      { id: 'Bad Id', name: { RO: 'x', EN: 'x' }, category: 'reps' },              // unsafe id
+      { id: 'flag', name: { RO: 'Steag' }, category: 'static', hidden: true },     // EN falls back to RO
+      { id: 'x', name: { RO: 'X', EN: 'X' }, category: 'cardio' },                 // unknown category
+      'junk',
+    ])
+    expect(out).toEqual([
+      { id: 'dips', name: { RO: 'Dips', EN: 'Dips' }, category: 'reps' },
+      { id: 'flag', name: { RO: 'Steag', EN: 'Steag' }, category: 'static', hidden: true },
+    ])
+    expect(normalizeCatalog(null)).toEqual([])
+  })
+
+  it('makes safe, unique ids from names', async () => {
+    const { makeExerciseId, normalizeCatalog } = await import('../exercises')
+    expect(makeExerciseId('Ring Muscle-ups!', [])).toBe('ring-muscle-ups')
+    expect(makeExerciseId('Tracțiuni șold', [])).toBe('tractiuni-sold')
+    expect(makeExerciseId('Dips', ['dips', 'dips-2'])).toBe('dips-3')
+    expect(makeExerciseId('!!!', [])).toBe('exercise')
+    const long = makeExerciseId('a'.repeat(80), [])
+    expect(normalizeCatalog([{ id: long, name: { RO: 'a', EN: 'a' }, category: 'reps' }])).toHaveLength(1)
+  })
+
+  it('the built-in list passes its own validation', async () => {
+    const { normalizeCatalog } = await import('../exercises')
+    expect(normalizeCatalog(PR_EXERCISES)).toEqual(PR_EXERCISES)
   })
 })

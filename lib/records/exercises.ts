@@ -7,12 +7,18 @@ export interface PRExercise {
   id: string
   name: { RO: string; EN: string }
   category: PRCategory
+  /** Removed by an admin: not listed anywhere, but its records are kept and it can be restored. */
+  hidden?: boolean
 }
 
 const ex = (id: string, RO: string, EN: string, category: PRCategory): PRExercise =>
   ({ id, name: { RO, EN }, category })
 
-/** Ids are stored in Firestore — never rename one, only add new ones. */
+/**
+ * Built-in list — used until an admin saves the list in Admin → PR
+ * (app_config/prExercises), and as a fallback if that doc can't be read.
+ * Ids are stored on records — never rename one.
+ */
 export const PR_EXERCISES: PRExercise[] = [
   // Reps
   ex('pull-ups',         'Tracțiuni',          'Pull-ups',          'reps'),
@@ -69,8 +75,48 @@ export interface PRRecord {
   updatedAt: Timestamp | null
 }
 
-export function exerciseName(id: string, lang: 'RO' | 'EN'): string {
-  return PR_EXERCISE_BY_ID.get(id)?.name[lang] ?? id
+export function exerciseName(id: string, lang: 'RO' | 'EN', byId: Map<string, PRExercise> = PR_EXERCISE_BY_ID): string {
+  return byId.get(id)?.name[lang] ?? PR_EXERCISE_BY_ID.get(id)?.name[lang] ?? id
+}
+
+// ── Editable catalogue (app_config/prExercises) ───────────────────────────────
+
+export const CATALOG_LIMITS = { exercises: 100, name: 60, id: 40 }
+const ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+const CATEGORIES: PRCategory[] = ['reps', 'static', 'weighted']
+
+/** Validate the stored list: known categories, safe unique ids, trimmed names. Order is kept. */
+export function normalizeCatalog(raw: unknown): PRExercise[] {
+  if (!Array.isArray(raw)) return []
+  const out: PRExercise[] = []
+  const seen = new Set<string>()
+  for (const x of raw) {
+    if (!x || typeof x !== 'object') continue
+    const e = x as Record<string, unknown>
+    const id = typeof e.id === 'string' ? e.id : ''
+    const n = (e.name ?? {}) as Record<string, unknown>
+    const RO = typeof n.RO === 'string' ? n.RO.trim().slice(0, CATALOG_LIMITS.name) : ''
+    const EN = typeof n.EN === 'string' ? n.EN.trim().slice(0, CATALOG_LIMITS.name) : ''
+    const category = e.category as PRCategory
+    if (!ID_RE.test(id) || id.length > CATALOG_LIMITS.id || seen.has(id)) continue
+    if (!CATEGORIES.includes(category) || (!RO && !EN)) continue
+    seen.add(id)
+    out.push({ id, name: { RO: RO || EN, EN: EN || RO }, category, ...(e.hidden === true ? { hidden: true } : {}) })
+    if (out.length >= CATALOG_LIMITS.exercises) break
+  }
+  return out
+}
+
+/** "Ring Muscle-ups!" → "ring-muscle-ups"; made unique against `taken` (deleted ones included). */
+export function makeExerciseId(name: string, taken: Iterable<string>): string {
+  const used = new Set(taken)
+  const base = name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, CATALOG_LIMITS.id - 3).replace(/-+$/, '') || 'exercise'
+  if (!used.has(base)) return base
+  for (let i = 2; ; i++) {
+    const id = `${base}-${i}`
+    if (!used.has(id)) return id
+  }
 }
 
 /** "25 rep" · "1:30" · "+40 kg" */
@@ -118,12 +164,12 @@ export function recordId(uid: string, exerciseId: string): string {
 /** Max favourites a user can pin (stored on users/{uid}.favoritePRExercises). */
 export const MAX_FAVORITES = 10
 
-/** Known, unique exercise ids from whatever is stored, capped. */
-export function cleanFavorites(raw: unknown): string[] {
+/** Unique exercise ids from whatever is stored, capped (unknown ids are dropped when `known` is given). */
+export function cleanFavorites(raw: unknown, known?: { has: (id: string) => boolean }): string[] {
   if (!Array.isArray(raw)) return []
   const out: string[] = []
   for (const id of raw) {
-    if (typeof id === 'string' && PR_EXERCISE_BY_ID.has(id) && !out.includes(id)) out.push(id)
+    if (typeof id === 'string' && id.length <= CATALOG_LIMITS.id && (!known || known.has(id)) && !out.includes(id)) out.push(id)
     if (out.length >= MAX_FAVORITES) break
   }
   return out

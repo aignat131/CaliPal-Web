@@ -88,6 +88,15 @@ service cloud.firestore {
       allow delete: if isOwner(resource.data.userId) || isSuperAdmin();
     }
 
+    // ── App-wide config edited in Admin (PR exercise list) ──────────────────
+    match /app_config/prExercises {
+      allow read: if true;
+      allow write: if isSuperAdmin()
+        && request.resource.data.keys().hasOnly(['exercises', 'updatedAt', 'updatedBy'])
+        && request.resource.data.exercises is list
+        && request.resource.data.exercises.size() <= 100;
+    }
+
     // ── Users ─────────────────────────────────────────────────────────────────
     match /users/{uid} {
       allow read: if isAuth();

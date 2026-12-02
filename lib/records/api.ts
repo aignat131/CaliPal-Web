@@ -4,7 +4,7 @@ import {
 } from 'firebase/firestore'
 import type { User } from 'firebase/auth'
 import { db } from '@/lib/firebase/firestore'
-import { type PRRecord, PR_EXERCISE_BY_ID, cleanFavorites, compareRank, recordId } from './exercises'
+import { type PRExercise, type PRRecord, cleanFavorites, compareRank, recordId } from './exercises'
 
 const col = () => collection(db, 'records')
 const toRecord = (d: { id: string; data: () => Record<string, unknown> }) =>
@@ -21,13 +21,12 @@ export type SaveResult =
  */
 export async function savePR(
   user: User,
-  exerciseId: string,
+  exercise: PRExercise,
   score: number,
   videoUrl: string | null,
   correction = false,
 ): Promise<SaveResult> {
-  const exercise = PR_EXERCISE_BY_ID.get(exerciseId)
-  if (!exercise) throw new Error('unknown-exercise')
+  const exerciseId = exercise.id
   const ref = doc(db, 'records', recordId(user.uid, exerciseId))
   // Fresh name/photo/gender from the profile (Auth's copy can be stale)
   const profile = (await getDoc(doc(db, 'users', user.uid))).data() ?? {}

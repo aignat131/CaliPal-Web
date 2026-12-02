@@ -7,10 +7,11 @@ import { useLanguage } from '@/lib/context/LanguageContext'
 import { useToast } from '@/lib/context/ToastContext'
 import { useFocusTrap } from '@/lib/hooks/useFocusTrap'
 import {
-  PR_EXERCISES, PR_EXERCISE_BY_ID, type PRCategory, type PRRecord,
+  type PRCategory, type PRRecord,
   cleanVideoUrl, formatScore, parseScore, orderWithFavorites,
 } from '@/lib/records/exercises'
 import { savePR, deletePR } from '@/lib/records/api'
+import { usePRCatalog } from '@/lib/records/catalog'
 
 export const CAT_COLOR: Record<PRCategory, string> = {
   reps: '#1ED75F',
@@ -35,7 +36,10 @@ export function AddPRSheet({
   const panelRef = useRef<HTMLDivElement>(null)
   useFocusTrap(panelRef, true)
 
-  const [exerciseId, setExerciseId] = useState(initialExerciseId ?? PR_EXERCISES[0].id)
+  const catalog = usePRCatalog()
+  const [exerciseId, setExerciseId] = useState(() =>
+    (initialExerciseId && catalog.byId.get(initialExerciseId) && !catalog.byId.get(initialExerciseId)!.hidden)
+      ? initialExerciseId : catalog.list[0].id)
   const [search, setSearch] = useState('')
   const [score, setScore] = useState('')
   const [video, setVideo] = useState('')
@@ -44,7 +48,8 @@ export function AddPRSheet({
   const [busy, setBusy] = useState(false)
   const busyRef = useRef(false)
 
-  const exercise = PR_EXERCISE_BY_ID.get(exerciseId)!
+  // The admin may remove the selected exercise while the sheet is open
+  const exercise = catalog.byId.get(exerciseId) ?? catalog.list[0]
   const current = mine.get(exerciseId)
 
   // Switching exercise: prefill the proof link of an existing PR, clear the rest
@@ -63,10 +68,10 @@ export function AddPRSheet({
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
-    const list = orderWithFavorites(favorites)
+    const list = orderWithFavorites(favorites, catalog.list)
     if (!q) return list
     return list.filter(e => e.name.RO.toLowerCase().includes(q) || e.name.EN.toLowerCase().includes(q))
-  }, [search, favorites])
+  }, [search, favorites, catalog.list])
 
   async function submit(correction = false) {
     if (busyRef.current) return
@@ -78,7 +83,7 @@ export function AddPRSheet({
     busyRef.current = true
     setBusy(true)
     try {
-      const res = await savePR(user, exercise.id, value, url, correction)
+      const res = await savePR(user, exercise, value, url, correction)
       if (!res.ok) { setNotBetter(res.current); return }
       const to = formatScore(exercise.category, value, lang)
       showToast(res.improvedFrom !== null

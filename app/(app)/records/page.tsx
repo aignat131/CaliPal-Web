@@ -8,9 +8,10 @@ import { useLanguage } from '@/lib/context/LanguageContext'
 import { useToast } from '@/lib/context/ToastContext'
 import { UserAvatar } from '@/components/ui/UserAvatar'
 import {
-  PR_EXERCISES, PR_EXERCISE_BY_ID, MAX_FAVORITES, type PRCategory, type PRRecord, exerciseName, formatScore,
+  MAX_FAVORITES, type PRCategory, type PRRecord, exerciseName, formatScore,
   orderWithFavorites, toggleFavorite,
 } from '@/lib/records/exercises'
+import { usePRCatalog } from '@/lib/records/catalog'
 import {
   getFavoriteExercises, getLeaderboard, getMyPRs, getMyRank, getRecentPRs, saveFavoriteExercises, toggleFire,
 } from '@/lib/records/api'
@@ -30,6 +31,7 @@ export default function RecordsPage() {
   const [sheet, setSheet] = useState<{ exerciseId?: string } | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
   const { showToast } = useToast()
+  const catalog = usePRCatalog()
   // Pinned exercises — shown first in the exercise chips and the Add PR picker
   const [favorites, setFavorites] = useState<string[]>([])
   const [favoritesLoaded, setFavoritesLoaded] = useState(false)
@@ -49,7 +51,8 @@ export default function RecordsPage() {
   const onToggleFavorite = useCallback((exerciseId: string) => {
     if (!user) return
     const prev = favoritesRef.current
-    const next = toggleFavorite(prev, exerciseId)
+    // Drop favourites the admin removed, so they don't count towards the cap
+    const next = toggleFavorite(prev.filter(id => catalog.list.some(e => e.id === id)), exerciseId)
     if (!next) {
       showToast(t('prs.fav_limit', { n: MAX_FAVORITES }), 'error')
       return
@@ -64,7 +67,10 @@ export default function RecordsPage() {
         setFavorites(prev)
         showToast(t('prs.fav_error'), 'error')
       })
-  }, [user, showToast, t])
+  }, [user, showToast, t, catalog.list])
+
+  const visibleFavorites = useMemo(
+    () => favorites.filter(id => catalog.list.some(e => e.id === id)), [favorites, catalog.list])
 
   useEffect(() => {
     try {
@@ -135,11 +141,12 @@ export default function RecordsPage() {
       </div>
 
       {view === 'mine' && (
-        <MineView records={mine} loading={mineLoading} onEdit={id => setSheet({ exerciseId: id })} onAdd={() => setSheet({})} />
+        <MineView records={mine} loading={mineLoading} favorites={visibleFavorites}
+          onEdit={id => setSheet({ exerciseId: id })} onAdd={() => setSheet({})} />
       )}
       {view === 'ranks' && (
         <RanksView uid={user.uid} mineMap={mineMap} refreshKey={refreshKey} onAdd={id => setSheet({ exerciseId: id })}
-          favorites={favorites} favoritesLoaded={favoritesLoaded} onToggleFavorite={onToggleFavorite} />
+          favorites={visibleFavorites} favoritesLoaded={favoritesLoaded} onToggleFavorite={onToggleFavorite} />
       )}
       {view === 'recent' && <RecentView uid={user.uid} refreshKey={refreshKey} />}
 
@@ -147,8 +154,8 @@ export default function RecordsPage() {
         <AddPRSheet
           user={user}
           mine={mineMap}
-          initialExerciseId={sheet.exerciseId ?? favorites[0]}
-          favorites={favorites}
+          initialExerciseId={sheet.exerciseId ?? visibleFavorites[0]}
+          favorites={visibleFavorites}
           onClose={() => setSheet(null)}
           onSaved={onSaved}
         />
@@ -159,11 +166,14 @@ export default function RecordsPage() {
 
 // ── Mine ──────────────────────────────────────────────────────────────────────
 
-function MineView({ records, loading, onEdit, onAdd }: {
-  records: PRRecord[]; loading: boolean; onEdit: (exerciseId: string) => void; onAdd: () => void
+function MineView({ records: allRecords, loading, favorites, onEdit, onAdd }: {
+  records: PRRecord[]; loading: boolean; favorites: string[]; onEdit: (exerciseId: string) => void; onAdd: () => void
 }) {
   const { t, lang } = useLanguage()
+  const catalog = usePRCatalog()
   if (loading) return <Spinner />
+  // Exercises an admin removed are not shown (the records are kept)
+  const records = allRecords.filter(r => catalog.list.some(e => e.id === r.exerciseId))
   if (records.length === 0) {
     return (
       <Empty icon={<Flame size={22} className="text-white/25" />} title={t('prs.empty_mine')} sub={t('prs.empty_mine_sub')}>
@@ -171,9 +181,10 @@ function MineView({ records, loading, onEdit, onAdd }: {
       </Empty>
     )
   }
-  // Same order as the exercise list (reps → static → weighted)
-  const order = new Map(PR_EXERCISES.map((e, i) => [e.id, i]))
-  const sorted = [...records].sort((a, b) => (order.get(a.exerciseId) ?? 99) - (order.get(b.exerciseId) ?? 99))
+  // Favourites first, then the exercise list order
+  const order = new Map(orderWithFavorites(favorites, catalog.list).map((e, i) => [e.id, i]))
+  const favSet = new Set(favorites)
+  const sorted = [...records].sort((a, b) => (order.get(a.exerciseId) ?? 999) - (order.get(b.exerciseId) ?? 999))
   return (
     <div className="grid grid-cols-2 gap-3">
       {sorted.map(r => {
@@ -183,7 +194,10 @@ function MineView({ records, loading, onEdit, onAdd }: {
           <button key={r.id} onClick={() => onEdit(r.exerciseId)}
             className="rounded-2xl p-3.5 text-left active:scale-[0.98] transition-transform"
             style={{ backgroundColor: 'var(--app-surface)', border: `1px solid ${color}33` }}>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-white/45 truncate">{exerciseName(r.exerciseId, lang)}</p>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-white/45 truncate flex items-center gap-1">
+              {favSet.has(r.exerciseId) && <Star size={10} className="flex-shrink-0 text-yellow-400 fill-current" aria-label={t('prs.favorite')} />}
+              <span className="truncate">{exerciseName(r.exerciseId, lang, catalog.byId)}</span>
+            </p>
             <p className="text-2xl font-black mt-1" style={{ color }}>{formatScore(r.category, r.score, lang)}</p>
             <div className="flex items-center gap-1.5 mt-1.5 text-[10px] text-white/35">
               {prev !== null && <><TrendingUp size={11} className="text-brand-green" /><span>{t('prs.from', { score: formatScore(r.category, prev, lang) })}</span><span>·</span></>}
@@ -210,7 +224,8 @@ function RanksView({ uid, mineMap, refreshKey, onAdd, favorites, favoritesLoaded
   favorites: string[]; favoritesLoaded: boolean; onToggleFavorite: (exerciseId: string) => void
 }) {
   const { t, lang } = useLanguage()
-  const [exerciseId, setExerciseId] = useState(PR_EXERCISES[0].id)
+  const catalog = usePRCatalog()
+  const [exerciseId, setExerciseId] = useState(catalog.list[0].id)
   const [womenOnly, setWomenOnly] = useState(false)
   const [rows, setRows] = useState<PRRecord[]>([])
   const [loading, setLoading] = useState(true)
@@ -224,10 +239,10 @@ function RanksView({ uid, mineMap, refreshKey, onAdd, favorites, favoritesLoaded
   useEffect(() => {
     try {
       const e = localStorage.getItem(RANK_EX_KEY)
-      if (e && PR_EXERCISE_BY_ID.has(e)) { setExerciseId(e); hasStoredPick.current = true }
+      if (e && catalog.list.some(x => x.id === e)) { setExerciseId(e); hasStoredPick.current = true }
       setWomenOnly(localStorage.getItem(WOMEN_KEY) === '1')
     } catch { /* */ }
-  }, [])
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // No exercise picked before → open on the first favourite
   const favDefaulted = useRef(false)
@@ -246,7 +261,11 @@ function RanksView({ uid, mineMap, refreshKey, onAdd, favorites, favoritesLoaded
     row.scrollTo({ left: chip.offsetLeft - row.clientWidth / 2 + chip.clientWidth / 2, behavior: 'smooth' })
   }, [exerciseId, favorites])
 
-  const chips = useMemo(() => orderWithFavorites(favorites), [favorites])
+  const chips = useMemo(() => orderWithFavorites(favorites, catalog.list), [favorites, catalog.list])
+  // The admin removed the selected exercise (or the stored list just loaded) → first one
+  useEffect(() => {
+    if (!catalog.list.some(e => e.id === exerciseId)) setExerciseId(chips[0].id)
+  }, [catalog.list, chips, exerciseId])
   const favSet = useMemo(() => new Set(favorites), [favorites])
   const isFav = favSet.has(exerciseId)
 
@@ -280,7 +299,7 @@ function RanksView({ uid, mineMap, refreshKey, onAdd, favorites, favoritesLoaded
     try { localStorage.setItem(WOMEN_KEY, v ? '1' : '0') } catch { /* */ }
   }
 
-  const exercise = PR_EXERCISE_BY_ID.get(exerciseId)!
+  const exercise = catalog.byId.get(exerciseId) ?? catalog.list[0]
 
   return (
     <div>
@@ -375,10 +394,12 @@ function RanksView({ uid, mineMap, refreshKey, onAdd, favorites, favoritesLoaded
 
 function RecentView({ uid, refreshKey }: { uid: string; refreshKey: number }) {
   const { t } = useLanguage()
-  const [rows, setRows] = useState<PRRecord[]>([])
+  const catalog = usePRCatalog()
+  const [allRows, setRows] = useState<PRRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
   const [retry, setRetry] = useState(0)
+  const rows = allRows.filter(r => catalog.list.some(e => e.id === r.exerciseId))
 
   useEffect(() => {
     let cancelled = false
@@ -416,7 +437,8 @@ function PRFeedCard({ record, uid }: { record: PRRecord; uid: string }) {
   const fired = reactedBy.includes(uid)
   const color = CAT_COLOR[record.category as PRCategory]
   const prev = record.history?.length ? record.history[record.history.length - 1].score : null
-  const name = exerciseName(record.exerciseId, lang)
+  const catalog = usePRCatalog()
+  const name = exerciseName(record.exerciseId, lang, catalog.byId)
   const scoreText = formatScore(record.category, record.score, lang)
 
   async function fire() {

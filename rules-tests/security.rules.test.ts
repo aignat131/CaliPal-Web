@@ -121,3 +121,15 @@ describe('community hardening (Dec 2026)', () => {
     await assertFails(updateDoc(doc(as('ana'), 'users', 'bob'), { joinedCommunityIds: [] }))
   })
 })
+
+describe('PR exercise catalogue', () => {
+  const list = { exercises: [{ id: 'dips', name: { RO: 'Dips', EN: 'Dips' }, category: 'reps' }] }
+  it('everyone reads it, only a superadmin writes it', async () => {
+    const admin = env.authenticatedContext('root', { superAdmin: true }).firestore()
+    await assertSucceeds(setDoc(doc(admin, 'app_config', 'prExercises'), list))
+    await assertSucceeds(getDoc(doc(guest(), 'app_config', 'prExercises')))
+    await assertFails(setDoc(doc(as('ana'), 'app_config', 'prExercises'), list))
+    await assertFails(setDoc(doc(admin, 'app_config', 'prExercises'), { ...list, extra: 1 }))
+    await assertFails(setDoc(doc(admin, 'app_config', 'other'), list))
+  })
+})
