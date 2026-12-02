@@ -27,6 +27,7 @@ type Step = 'ask' | 'finding' | 'suggest' | 'none' | 'denied'
 type Suggestion = CommunityDoc & { km: number }
 
 const doneKey = (uid: string) => `calipal_comm_onboarding_${uid}`
+export const onboardingDoneKey = doneKey
 
 /**
  * Shown once to a signed-in user who isn't in any community yet:

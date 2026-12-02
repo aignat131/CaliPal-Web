@@ -96,6 +96,11 @@ export default function RecordsPage() {
 
   const mineMap = useMemo(() => new Map(mine.map(r => [r.exerciseId, r])), [mine])
   const onSaved = useCallback(() => setRefreshKey(k => k + 1), [])
+  // PRs saved from the basic-exercises popup (it can open over this page)
+  useEffect(() => {
+    window.addEventListener('calipal:prs-saved', onSaved)
+    return () => window.removeEventListener('calipal:prs-saved', onSaved)
+  }, [onSaved])
 
   if (authLoading) return null
 

@@ -17,6 +17,7 @@ import { useT } from '@/lib/context/LanguageContext'
 import { ErrorBoundary } from '@/components/layout/ErrorBoundary'
 import TrainingPhotoBanner from '@/components/training/TrainingPhotoBanner'
 import { CommunityOnboarding } from '@/components/onboarding/CommunityOnboarding'
+import { BasicPRsPopup } from '@/components/records/BasicPRsPopup'
 import { usePushNotifications } from '@/lib/hooks/usePushNotifications'
 import { useKeyboardAvoidance } from '@/lib/hooks/useKeyboardAvoidance'
 import { useFocusTrap } from '@/lib/hooks/useFocusTrap'
@@ -383,6 +384,8 @@ function AppLayoutInner({ children }: { children: React.ReactNode }) {
       )}
       {/* Location → nearest community, once, after the theme/notification prompts */}
       <CommunityOnboarding user={user} enabled={!showThemePicker && !showNotifModal} />
+      {/* Basic PRs (push-ups, squats, pull-ups, L-sit), once, never on the same visit as the onboarding */}
+      <BasicPRsPopup user={user} enabled={!showThemePicker && !showNotifModal} />
       <WorkoutUnloadGuard />
       <TrainingPhotoBanner />
       <OfflineBanner />
