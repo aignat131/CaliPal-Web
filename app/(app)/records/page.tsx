@@ -15,6 +15,7 @@ import { usePRCatalog } from '@/lib/records/catalog'
 import {
   getFavoriteExercises, getLeaderboard, getMyPRs, getMyRank, getRecentPRs, saveFavoriteExercises, toggleFire,
 } from '@/lib/records/api'
+import { ExerciseIcon } from '@/components/records/ExerciseIcon'
 import { AddPRSheet, CAT_COLOR } from './_components/AddPRSheet'
 
 type View = 'mine' | 'ranks' | 'recent'
@@ -197,9 +198,10 @@ function MineView({ records: allRecords, loading, favorites, onEdit, onAdd }: {
         const prev = r.history?.length ? r.history[r.history.length - 1].score : null
         return (
           <button key={r.id} onClick={() => onEdit(r.exerciseId)}
-            className="rounded-2xl p-3.5 text-left active:scale-[0.98] transition-transform"
+            className="relative rounded-2xl p-3.5 text-left active:scale-[0.98] transition-transform"
             style={{ backgroundColor: 'var(--app-surface)', border: `1px solid ${color}33` }}>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-white/45 truncate flex items-center gap-1">
+            <ExerciseIcon exerciseId={r.exerciseId} category={r.category} size={40} className="absolute top-2.5 right-2.5 opacity-80" style={{ color }} />
+            <p className="text-[10px] font-bold uppercase tracking-wider text-white/45 truncate flex items-center gap-1 pr-10">
               {favSet.has(r.exerciseId) && <Star size={10} className="flex-shrink-0 text-yellow-400 fill-current" aria-label={t('prs.favorite')} />}
               <span className="truncate">{exerciseName(r.exerciseId, lang, catalog.byId)}</span>
             </p>
@@ -330,6 +332,7 @@ function RanksView({ uid, mineMap, refreshKey, onAdd, favorites, favoritesLoaded
 
       {/* All / Women · favourite toggle for the selected exercise */}
       <div className="flex items-center gap-1.5 mt-1 mb-3">
+        <ExerciseIcon exerciseId={exercise.id} category={exercise.category} size={32} className="mr-1" style={{ color: CAT_COLOR[exercise.category] }} />
         {[false, true].map(w => (
           <button key={String(w)} onClick={() => setWomen(w)}
             className={`h-7 px-3 rounded-full text-[11px] font-bold ${womenOnly === w ? 'bg-white text-black' : 'bg-white/5 text-white/45'}`}>
@@ -478,7 +481,7 @@ function PRFeedCard({ record, uid }: { record: PRRecord; uid: string }) {
             <p className="text-[11px] text-white/35">{timeAgo(record.updatedAt?.toMillis(), t)}</p>
           </div>
         </Link>
-        <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: color }} />
+        <ExerciseIcon exerciseId={record.exerciseId} category={record.category as PRCategory} size={36} style={{ color }} />
       </div>
       <p className="text-[11px] font-bold uppercase tracking-wider text-white/45">{name}</p>
       <div className="flex items-end gap-2">

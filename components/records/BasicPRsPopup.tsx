@@ -10,19 +10,15 @@ import { usePRCatalog } from '@/lib/records/catalog'
 import { getMyPRs, getMyRank, savePR } from '@/lib/records/api'
 import { formatScore, parseScore, type PRExercise } from '@/lib/records/exercises'
 import { onboardingDoneKey } from '@/components/onboarding/CommunityOnboarding'
+import { ExerciseIcon } from './ExerciseIcon'
 
 /** The basic exercises everyone can do, in display order */
-const BASIC: { id: string; icon: string }[] = [
-  { id: 'push-ups',  icon: '💪' },
-  { id: 'squats',    icon: '🦵' },
-  { id: 'pull-ups',  icon: '🧗' },
-  { id: 'l-sit',     icon: '🤸' },
-]
+const BASIC = ['push-ups', 'squats', 'pull-ups', 'l-sit']
 // Pages where a popup would get in the way (mid-workout, chatting, admin)
 const SKIP_PATHS = ['/workout', '/battle', '/event', '/admin', '/chat']
 const doneKey = (uid: string) => `calipal_basic_prs_${uid}`
 
-type Row = { exercise: PRExercise; icon: string; current: number | null }
+type Row = { exercise: PRExercise; current: number | null }
 type Result = { exercise: PRExercise; score: number; improved: boolean; rank: number | null } | { exercise: PRExercise; error: true }
 
 /**
@@ -65,9 +61,9 @@ export function BasicPRsPopup({ user, enabled }: { user: User | null; enabled: b
         const mine = new Map((await getMyPRs(user.uid)).map(r => [r.exerciseId, r.score]))
         if (cancelled) { checkedRef.current = null; return }
         const list: Row[] = BASIC
-          .map(b => ({ b, ex: catalog.byId.get(b.id) }))
-          .filter((x): x is { b: typeof BASIC[number]; ex: PRExercise } => !!x.ex && !x.ex.hidden)
-          .map(({ b, ex }) => ({ exercise: ex, icon: b.icon, current: mine.get(ex.id) ?? null }))
+          .map(id => catalog.byId.get(id))
+          .filter((ex): ex is PRExercise => !!ex && !ex.hidden)
+          .map(ex => ({ exercise: ex, current: mine.get(ex.id) ?? null }))
         if (list.length === 0 || list.every(r => r.current !== null)) {
           try { localStorage.setItem(doneKey(user.uid), '1') } catch { /* */ }
           return
@@ -167,7 +163,7 @@ export function BasicPRsPopup({ user, enabled }: { user: User | null; enabled: b
                 const unit = row.exercise.category === 'static' ? t('prs.basic_unit_sec') : t('prs.basic_unit_reps')
                 return (
                   <div key={id} className="flex items-center gap-3 px-3.5 py-3">
-                    <span className="text-2xl flex-shrink-0" aria-hidden>{row.icon}</span>
+                    <ExerciseIcon exerciseId={id} category={row.exercise.category} size={40} className="text-white" />
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-bold text-white truncate">{row.exercise.name[lang]}</p>
                       {state === 'bad' && row.current !== null ? (

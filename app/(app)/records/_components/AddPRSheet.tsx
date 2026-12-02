@@ -12,6 +12,7 @@ import {
 } from '@/lib/records/exercises'
 import { savePR, deletePR } from '@/lib/records/api'
 import { usePRCatalog } from '@/lib/records/catalog'
+import { ExerciseIcon } from '@/components/records/ExerciseIcon'
 
 export const CAT_COLOR: Record<PRCategory, string> = {
   reps: '#1ED75F',
@@ -165,7 +166,7 @@ export function AddPRSheet({
                 <span className="flex items-center gap-2 min-w-0">
                   {favorites.includes(e.id)
                     ? <Star size={11} className="flex-shrink-0 text-yellow-400 fill-current" />
-                    : <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ backgroundColor: CAT_COLOR[e.category] }} />}
+                    : <ExerciseIcon exerciseId={e.id} category={e.category} size={22} style={{ color: CAT_COLOR[e.category] }} />}
                   <span className="truncate">{e.name[lang]}</span>
                 </span>
                 {has && <span className="text-[11px] font-bold text-white/40 flex-shrink-0">{formatScore(e.category, has.score, lang)}</span>}
@@ -176,7 +177,7 @@ export function AddPRSheet({
 
         {/* Selected exercise */}
         <div className="flex items-center gap-2 rounded-xl px-3.5 py-2.5 mb-4" style={{ border: `1px solid ${color}40`, backgroundColor: `${color}0D` }}>
-          <span className="w-2 h-2 rounded-full" style={{ backgroundColor: color }} />
+          <ExerciseIcon exerciseId={exercise.id} category={exercise.category} size={30} style={{ color }} />
           <span className="text-sm font-bold text-white">{exercise.name[lang]}</span>
           <span className="ml-auto text-[10px] font-bold uppercase" style={{ color }}>{t(`prs.cat_${exercise.category}`)}</span>
         </div>
