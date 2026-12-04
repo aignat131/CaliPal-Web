@@ -136,13 +136,10 @@ export default function TrainingPhotoCard({ training, communityId, myUid, myName
   const isAttendee = training.attendedBy?.includes(myUid) || training.rsvps?.[myUid] === 'GOING'
   const myPhotoCount = photos.filter(p => p.authorId === myUid).length
   const now = new Date()
-  const end = parseTrainingDateTime(training.timeEnd, training.date)
   const start = parseTrainingDateTime(training.timeStart, training.date)
   const hasStarted = start ? start <= now : false
-  const isOngoing = start && end ? start <= now && now < end : false
-  const fourHoursAfterEnd = end ? new Date(end.getTime() + 4 * 60 * 60 * 1000) : null
-  const withinUploadWindow = isOngoing || (fourHoursAfterEnd && now < fourHoursAfterEnd)
-  const canAddPhoto = isAttendee && myPhotoCount < 3 && !!withinUploadWindow && !uploading && hasStarted
+  // No closing window: attendees can add photos any time after the training started
+  const canAddPhoto = isAttendee && myPhotoCount < 3 && !uploading && hasStarted
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
