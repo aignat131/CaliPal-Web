@@ -9,7 +9,7 @@ import { useFocusTrap } from '@/lib/hooks/useFocusTrap'
 import { usePRCatalog } from '@/lib/records/catalog'
 import { getMyPRs, getMyRank, savePR } from '@/lib/records/api'
 import { formatScore, parseScore, type PRExercise } from '@/lib/records/exercises'
-import { onboardingDoneKey } from '@/components/onboarding/CommunityOnboarding'
+import { onboardingDoneKey, locationAlreadyGranted } from '@/components/onboarding/CommunityOnboarding'
 import { ExerciseIcon } from './ExerciseIcon'
 
 /** The basic exercises everyone can do, in display order */
@@ -38,21 +38,29 @@ export function BasicPRsPopup({ user, enabled }: { user: User | null; enabled: b
   const [results, setResults] = useState<Result[] | null>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const checkedRef = useRef<string | null>(null)
-  // Read before the community onboarding marks itself done on this visit
+  // Read before the community onboarding marks itself done on this visit.
+  // Without location the onboarding stays dormant, so it can't clash with this popup.
   const onboardingSeenAtLoad = useRef<boolean | null>(null)
+  const [onboardingClear, setOnboardingClear] = useState(false)
   const open = rows !== null
   useFocusTrap(panelRef, open)
 
   const skipHere = SKIP_PATHS.some(p => pathname === p || pathname.startsWith(p + '/'))
 
   useEffect(() => {
-    if (!user || onboardingSeenAtLoad.current !== null) return
-    try { onboardingSeenAtLoad.current = !!localStorage.getItem(onboardingDoneKey(user.uid)) } catch { onboardingSeenAtLoad.current = false }
+    if (!user) return
+    if (onboardingSeenAtLoad.current === null) {
+      try { onboardingSeenAtLoad.current = !!localStorage.getItem(onboardingDoneKey(user.uid)) } catch { onboardingSeenAtLoad.current = false }
+    }
+    if (onboardingSeenAtLoad.current) { setOnboardingClear(true); return }
+    let cancelled = false
+    locationAlreadyGranted().then(granted => { if (!cancelled && !granted) setOnboardingClear(true) })
+    return () => { cancelled = true }
   }, [user])
 
   useEffect(() => {
     if (!user || !enabled || skipHere || checkedRef.current === user.uid) return
-    if (!onboardingSeenAtLoad.current) return // community onboarding may show this visit
+    if (!onboardingClear) return // community onboarding may show this visit
     try { if (localStorage.getItem(doneKey(user.uid))) return } catch { return }
     let cancelled = false
     const timer = setTimeout(async () => {
@@ -72,7 +80,7 @@ export function BasicPRsPopup({ user, enabled }: { user: User | null; enabled: b
       } catch { checkedRef.current = null /* offline — try again next visit */ }
     }, 2000)
     return () => { cancelled = true; clearTimeout(timer) }
-  }, [user, enabled, skipHere, catalog])
+  }, [user, enabled, skipHere, catalog, onboardingClear])
 
   useEffect(() => {
     if (!open) return

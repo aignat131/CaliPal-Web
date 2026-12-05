@@ -57,8 +57,8 @@ describe('create', () => {
     await assertFails(setDoc(doc(as('ana'), 'records', 'ana_pull-ups'), fresh('ana', { reactedBy: ['ana'] })))
     await assertSucceeds(setDoc(doc(as('ana'), 'records', 'ana_pull-ups'), fresh('ana', { videoUrl: 'https://youtu.be/x' })))
   })
-  it('guests cannot read', async () => {
-    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'records', 'ana_dips')))
+  it('guests can read (public rankings)', async () => {
+    await assertSucceeds(getDoc(doc(env.unauthenticatedContext().firestore(), 'records', 'ana_dips')))
     await assertSucceeds(getDoc(doc(as('bob'), 'records', 'ana_dips')))
   })
 })

@@ -484,22 +484,6 @@ function GuestHomePage() {
           <p className="text-sm text-white/50 mt-1">{t('home.guest_subtitle')}</p>
         </div>
 
-        {/* Map CTA */}
-        <Link href="/map">
-          <div className="rounded-2xl p-4 mb-4 flex items-center gap-4 border border-brand-green/20 cursor-pointer"
-            style={{ backgroundColor: 'rgba(var(--accent-rgb), 0.04)' }}>
-            <div className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0"
-              style={{ backgroundColor: 'rgba(var(--accent-rgb), 0.09)' }}>
-              <MapPin size={22} className="text-brand-green" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="font-black text-white text-sm">{t('home.parks_map')}</p>
-              <p className="text-xs text-white/50 mt-0.5">{t('home.parks_map_desc')}</p>
-            </div>
-            <ChevronRight size={18} className="text-white/30 flex-shrink-0" />
-          </div>
-        </Link>
-
         {/* Top communities */}
         {communities.length > 0 && (
           <div className="mb-6">

@@ -80,12 +80,12 @@ export async function getMyPRs(uid: string): Promise<PRRecord[]> {
   return snap.docs.map(toRecord)
 }
 
-export async function getLeaderboard(exerciseId: string, womenOnly: boolean): Promise<PRRecord[]> {
+export async function getLeaderboard(exerciseId: string, womenOnly: boolean, max = 50): Promise<PRRecord[]> {
   const snap = await getDocs(query(col(),
     where('exerciseId', '==', exerciseId),
     ...(womenOnly ? [where('gender', '==', 'F')] : []),
     orderBy('score', 'desc'),
-    limit(50),
+    limit(max),
   ))
   return snap.docs.map(toRecord).sort(compareRank)
 }

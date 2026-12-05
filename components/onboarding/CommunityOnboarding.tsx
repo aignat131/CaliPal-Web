@@ -23,16 +23,27 @@ const NEW_ACCOUNT_MS = 7 * 24 * 60 * 60 * 1000
 // Pages where a popup would get in the way (already looking for a community / mid-workout)
 const SKIP_PATHS = ['/community', '/workout', '/battle', '/event', '/admin']
 
-type Step = 'ask' | 'finding' | 'suggest' | 'none' | 'denied'
+type Step = 'finding' | 'suggest' | 'none' | 'denied'
 type Suggestion = CommunityDoc & { km: number }
 
 const doneKey = (uid: string) => `calipal_comm_onboarding_${uid}`
 export const onboardingDoneKey = doneKey
 
 /**
- * Shown once to a signed-in user who isn't in any community yet:
- *   1. explain why we want their location (finding a community in their town),
- *   2. suggest the most populated community nearby ("know them? join here?").
+ * Location is only ever requested on the map (Workout → map). Until the user has
+ * allowed it there, this onboarding stays dormant instead of asking on its own.
+ */
+export async function locationAlreadyGranted(): Promise<boolean> {
+  try {
+    const perm = await navigator.permissions?.query({ name: 'geolocation' as PermissionName })
+    return perm?.state === 'granted'
+  } catch { return false } // Permissions API missing (older iOS)
+}
+
+/**
+ * Shown once to a signed-in user who isn't in any community yet, once they have
+ * allowed location (on the map): suggests the most populated community nearby
+ * ("know them? join here?").
  * It also schedules a one-off reminder email (sent by the `sendCommunityNudges`
  * Cloud Function) in case they still haven't joined a few hours later.
  */
@@ -42,7 +53,7 @@ export function CommunityOnboarding({ user, enabled }: { user: User | null; enab
   const router = useRouter()
   const pathname = usePathname()
   const [open, setOpen] = useState(false)
-  const [step, setStep] = useState<Step>('ask')
+  const [step, setStep] = useState<Step>('finding')
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null)
   const [joining, setJoining] = useState(false)
   const checkedRef = useRef<string | null>(null)
@@ -58,6 +69,8 @@ export function CommunityOnboarding({ user, enabled }: { user: User | null; enab
     try { if (localStorage.getItem(doneKey(user.uid))) return } catch { return }
     let cancelled = false
     const timer = setTimeout(async () => {
+      // No location yet → don't ask here; try again on a later visit
+      if (!(await locationAlreadyGranted()) || cancelled) return
       checkedRef.current = user.uid
       try {
         const snap = await getDoc(doc(db, 'users', user.uid))
@@ -78,11 +91,7 @@ export function CommunityOnboarding({ user, enabled }: { user: User | null; enab
         }
         updateDoc(doc(db, 'users', user.uid), patch).catch(() => {})
         setOpen(true)
-        // Location already allowed? Skip the explanation and go straight to the search.
-        try {
-          const perm = await navigator.permissions?.query({ name: 'geolocation' as PermissionName })
-          if (perm?.state === 'granted') locate()
-        } catch { /* Permissions API missing (older iOS) — keep the explanation step */ }
+        locate()
       } catch { /* offline — try again next visit */ checkedRef.current = null }
     }, 1500)
     return () => { cancelled = true; clearTimeout(timer) }
@@ -161,15 +170,6 @@ export function CommunityOnboarding({ user, enabled }: { user: User | null; enab
           </button>
         </div>
 
-        {step === 'ask' && (
-          <>
-            <Header icon={<MapPin size={24} className="text-brand-green" />} title={t('onboard.loc_title')} body={t('onboard.loc_body')} />
-            <Actions
-              primary={{ label: t('onboard.loc_allow'), onClick: locate }}
-              secondary={{ label: t('onboard.later'), onClick: close }}
-            />
-          </>
-        )}
 
         {step === 'finding' && (
           <div className="flex flex-col items-center gap-4 py-8">

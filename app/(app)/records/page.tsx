@@ -2,14 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Crown, Medal, Award, Flame, Plus, Trophy, ExternalLink, Share2, TrendingUp, Star } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { Crown, Medal, Award, Flame, Plus, Trophy, ExternalLink, Share2, TrendingUp, Star, ChevronRight } from 'lucide-react'
 import { useAuth } from '@/lib/hooks/useAuth'
 import { useLanguage } from '@/lib/context/LanguageContext'
 import { useToast } from '@/lib/context/ToastContext'
 import { UserAvatar } from '@/components/ui/UserAvatar'
 import {
   MAX_FAVORITES, type PRCategory, type PRRecord, exerciseName, formatScore,
-  orderWithFavorites, toggleFavorite,
+  orderWithFavorites, toggleFavorite, type PRExercise,
 } from '@/lib/records/exercises'
 import { usePRCatalog } from '@/lib/records/catalog'
 import {
@@ -22,6 +23,9 @@ type View = 'mine' | 'ranks' | 'recent'
 const VIEW_KEY = 'calipal_prs_view'
 const RANK_EX_KEY = 'calipal_prs_rank_ex'
 const WOMEN_KEY = 'calipal_prs_women'
+const AUTH_REDIRECT_KEY = 'calipal_auth_redirect'
+const NO_FAVS: string[] = []
+const NO_RECORDS = new Map<string, PRRecord>()
 
 export default function RecordsPage() {
   const { user, loading: authLoading } = useAuth()
@@ -105,21 +109,7 @@ export default function RecordsPage() {
 
   if (authLoading) return null
 
-  if (!user) {
-    return (
-      <div className="max-w-lg mx-auto px-6 pt-20 pb-10 flex flex-col items-center text-center">
-        <div className="w-20 h-20 rounded-full bg-brand-green/10 flex items-center justify-center mb-6">
-          <Trophy size={36} className="text-brand-green" />
-        </div>
-        <h1 className="text-2xl font-black text-white mb-2">{t('prs.guest_title')}</h1>
-        <p className="text-sm text-white/50 mb-8 leading-relaxed">{t('prs.guest_sub')}</p>
-        <Link href="/login" onClick={() => { try { sessionStorage.setItem('calipal_auth_redirect', '/records') } catch { /* */ } }}
-          className="h-12 px-8 rounded-full bg-brand-green text-black font-black text-sm flex items-center">
-          {t('prs.login')}
-        </Link>
-      </div>
-    )
-  }
+  if (!user) return <GuestRecords />
 
   return (
     <div className="max-w-lg mx-auto px-4 pt-8 pb-8">
@@ -167,6 +157,156 @@ export default function RecordsPage() {
         />
       )}
     </div>
+  )
+}
+
+// ── Visitors: rankings first, sign in / sign up at the bottom ────────────────
+
+type GuestView = 'top' | 'ranks' | 'recent'
+
+function GuestRecords() {
+  const { t } = useLanguage()
+  const router = useRouter()
+  const [view, setView] = useState<GuestView>('top')
+  const goSignUp = useCallback(() => router.push('/register'), [router])
+  const noop = useCallback(() => {}, [])
+
+  function openRanking(exerciseId: string) {
+    try { localStorage.setItem(RANK_EX_KEY, exerciseId) } catch { /* */ }
+    setView('ranks')
+    window.scrollTo(0, 0)
+  }
+
+  return (
+    <div className="max-w-lg mx-auto px-4 pt-8 pb-40 md:pb-32">
+      <div className="flex items-center gap-3 mb-1">
+        <Trophy size={24} className="text-brand-green flex-shrink-0" />
+        <h1 className="text-2xl font-black text-white">{t('prs.guest_title')}</h1>
+      </div>
+      <p className="text-sm text-white/50 mb-5 leading-relaxed">{t('prs.guest_sub')}</p>
+
+      <div className="flex p-1 rounded-2xl mb-4" style={{ backgroundColor: 'var(--app-surface)' }}>
+        {(['top', 'ranks', 'recent'] as GuestView[]).map(v => (
+          <button key={v} onClick={() => setView(v)}
+            className={`flex-1 h-9 rounded-xl text-xs font-bold transition-colors ${view === v ? 'bg-white/10 text-white' : 'text-white/45'}`}>
+            {t(`prs.tab_${v}`)}
+          </button>
+        ))}
+      </div>
+
+      {view === 'top' && <TopView onOpen={openRanking} />}
+      {view === 'ranks' && (
+        <RanksView uid={null} mineMap={NO_RECORDS} refreshKey={0} onAdd={goSignUp}
+          favorites={NO_FAVS} favoritesLoaded onToggleFavorite={noop} />
+      )}
+      {view === 'recent' && <RecentView uid={null} refreshKey={0} />}
+
+      <GuestAuthBar />
+    </div>
+  )
+}
+
+/** Sticky sign up / sign in buttons, above the mobile tab bar */
+function GuestAuthBar() {
+  const { t } = useLanguage()
+  return (
+    <div
+      className="fixed left-0 right-0 z-40 px-4 pt-6 pb-3 md:bottom-0 md:ml-16 lg:ml-48 bottom-[calc(56px+env(safe-area-inset-bottom))]"
+      style={{ background: 'linear-gradient(to top, var(--app-bg) 65%, transparent)' }}
+    >
+      <div className="max-w-lg mx-auto">
+        <p className="text-[11px] font-semibold text-white/50 text-center mb-2">{t('prs.guest_cta')}</p>
+        <div className="flex gap-2">
+          <Link href="/register"
+            className="flex-1 h-12 rounded-2xl flex items-center justify-center font-black text-sm text-black active:scale-[0.98] transition-transform"
+            style={{ backgroundColor: 'var(--accent)' }}>
+            {t('prs.signup')}
+          </Link>
+          <Link href="/login"
+            onClick={() => { try { sessionStorage.setItem(AUTH_REDIRECT_KEY, '/records') } catch { /* */ } }}
+            className="flex-1 h-12 rounded-2xl flex items-center justify-center font-bold text-sm text-white active:scale-[0.98] transition-transform"
+            style={{ backgroundColor: 'var(--app-surface)', border: '1px solid rgba(255,255,255,0.12)' }}>
+            {t('prs.login')}
+          </Link>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ── Top: several rankings at once (top 3 of every exercise) ──────────────────
+
+function TopView({ onOpen }: { onOpen: (exerciseId: string) => void }) {
+  const { t } = useLanguage()
+  const catalog = usePRCatalog()
+  const [boards, setBoards] = useState<{ exercise: PRExercise; rows: PRRecord[] }[] | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [retry, setRetry] = useState(0)
+
+  useEffect(() => {
+    let cancelled = false
+    setBoards(null)
+    setFailed(false)
+    Promise.allSettled(catalog.list.map(e => getLeaderboard(e.id, false, 3)))
+      .then(results => {
+        if (cancelled) return
+        if (results.length > 0 && results.every(r => r.status === 'rejected')) { setFailed(true); return }
+        setBoards(catalog.list
+          .map((exercise, i) => {
+            const r = results[i]
+            return { exercise, rows: r.status === 'fulfilled' ? r.value : [] }
+          })
+          .filter(b => b.rows.length > 0))
+      })
+    return () => { cancelled = true }
+  }, [catalog.list, retry])
+
+  if (failed) {
+    return (
+      <Empty icon={<Trophy size={22} className="text-white/25" />} title={t('prs.load_error')}>
+        <button onClick={() => setRetry(r => r + 1)} className="mt-4 h-9 px-4 rounded-full bg-white/8 text-white/70 text-xs font-bold">{t('prs.retry')}</button>
+      </Empty>
+    )
+  }
+  if (!boards) return <Spinner />
+  if (boards.length === 0) return <Empty icon={<Crown size={22} className="text-white/25" />} title={t('prs.empty_top')} />
+
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      {boards.map(b => <TopCard key={b.exercise.id} exercise={b.exercise} rows={b.rows} onOpen={() => onOpen(b.exercise.id)} />)}
+    </div>
+  )
+}
+
+function TopCard({ exercise, rows, onOpen }: { exercise: PRExercise; rows: PRRecord[]; onOpen: () => void }) {
+  const { t, lang } = useLanguage()
+  const color = CAT_COLOR[exercise.category]
+  return (
+    <button onClick={onOpen} className="rounded-2xl p-3.5 text-left active:scale-[0.99] transition-transform"
+      style={{ backgroundColor: 'var(--app-surface)', border: `1px solid ${color}33` }}>
+      <div className="flex items-center gap-2.5 mb-2.5">
+        <ExerciseIcon exerciseId={exercise.id} category={exercise.category} size={28} style={{ color }} />
+        <p className="flex-1 min-w-0 text-sm font-black text-white truncate">{exercise.name[lang]}</p>
+        <span className="text-[10px] font-bold text-white/35 flex items-center gap-0.5 flex-shrink-0">
+          {t('prs.see_all')} <ChevronRight size={12} />
+        </span>
+      </div>
+      <div className="flex flex-col gap-1.5">
+        {rows.map((r, i) => {
+          const podium = PODIUM[i]
+          return (
+            <div key={r.id} className="flex items-center gap-2.5">
+              <podium.Icon size={14} className="flex-shrink-0" style={{ color: podium.color }} />
+              <UserAvatar src={r.photoUrl} name={r.displayName} size={22} />
+              <span className="flex-1 min-w-0 text-xs font-semibold text-white/80 truncate">{r.displayName}</span>
+              <span className="text-xs font-black whitespace-nowrap" style={{ color: i === 0 ? color : 'rgba(255,255,255,0.7)' }}>
+                {formatScore(r.category, r.score, lang)}
+              </span>
+            </div>
+          )
+        })}
+      </div>
+    </button>
   )
 }
 
@@ -227,7 +367,8 @@ const PODIUM = [
 ]
 
 function RanksView({ uid, mineMap, refreshKey, onAdd, favorites, favoritesLoaded, onToggleFavorite }: {
-  uid: string; mineMap: Map<string, PRRecord>; refreshKey: number; onAdd: (exerciseId: string) => void
+  /** null for visitors (no "you", no favourites) */
+  uid: string | null; mineMap: Map<string, PRRecord>; refreshKey: number; onAdd: (exerciseId: string) => void
   favorites: string[]; favoritesLoaded: boolean; onToggleFavorite: (exerciseId: string) => void
 }) {
   const { t, lang } = useLanguage()
@@ -287,7 +428,7 @@ function RanksView({ uid, mineMap, refreshKey, onAdd, favorites, favoritesLoaded
         if (cancelled) return
         setRows(list)
         // Outside the top 50? Ask the server for your place.
-        if (myRecord && !list.some(r => r.userId === uid) && (!womenOnly || myRecord.gender === 'F')) {
+        if (uid && myRecord && !list.some(r => r.userId === uid) && (!womenOnly || myRecord.gender === 'F')) {
           const rank = await getMyRank(exerciseId, myRecord.score, womenOnly).catch(() => null)
           if (!cancelled) setMyRank(rank)
         }
@@ -339,13 +480,13 @@ function RanksView({ uid, mineMap, refreshKey, onAdd, favorites, favoritesLoaded
             {w ? t('prs.women') : t('prs.all')}
           </button>
         ))}
-        <button onClick={() => onToggleFavorite(exerciseId)} aria-pressed={isFav}
+        {uid && <button onClick={() => onToggleFavorite(exerciseId)} aria-pressed={isFav}
           aria-label={isFav ? t('prs.fav_remove') : t('prs.fav_add')} title={isFav ? t('prs.fav_remove') : t('prs.fav_add')}
           className={`ml-auto h-7 px-3 rounded-full text-[11px] font-bold flex items-center gap-1 transition-colors ${
             isFav ? 'bg-yellow-400/15 text-yellow-400' : 'bg-white/5 text-white/45 hover:text-white/70'}`}>
           <Star size={12} className={isFav ? 'fill-current' : ''} />
           {t('prs.favorite')}
-        </button>
+        </button>}
       </div>
 
       {loading ? <Spinner /> : failed ? (
@@ -359,7 +500,7 @@ function RanksView({ uid, mineMap, refreshKey, onAdd, favorites, favoritesLoaded
       ) : (
         <div className="flex flex-col gap-1.5">
           {rows.map((r, i) => {
-            const me = r.userId === uid
+            const me = uid !== null && r.userId === uid
             const podium = PODIUM[i]
             return (
               <div key={r.id}
@@ -400,7 +541,7 @@ function RanksView({ uid, mineMap, refreshKey, onAdd, favorites, favoritesLoaded
 
 // ── Recent (everyone) ─────────────────────────────────────────────────────────
 
-function RecentView({ uid, refreshKey }: { uid: string; refreshKey: number }) {
+function RecentView({ uid, refreshKey }: { uid: string | null; refreshKey: number }) {
   const { t } = useLanguage()
   const catalog = usePRCatalog()
   const [allRows, setRows] = useState<PRRecord[]>([])
@@ -436,13 +577,14 @@ function RecentView({ uid, refreshKey }: { uid: string; refreshKey: number }) {
   )
 }
 
-function PRFeedCard({ record, uid }: { record: PRRecord; uid: string }) {
+function PRFeedCard({ record, uid }: { record: PRRecord; uid: string | null }) {
   const { t, lang } = useLanguage()
+  const router = useRouter()
   const { showToast } = useToast()
   const [reactedBy, setReactedBy] = useState<string[]>(record.reactedBy ?? [])
   const [busy, setBusy] = useState(false)
   const mine = record.userId === uid
-  const fired = reactedBy.includes(uid)
+  const fired = uid !== null && reactedBy.includes(uid)
   const color = CAT_COLOR[record.category as PRCategory]
   const prev = record.history?.length ? record.history[record.history.length - 1].score : null
   const catalog = usePRCatalog()
@@ -450,6 +592,7 @@ function PRFeedCard({ record, uid }: { record: PRRecord; uid: string }) {
   const scoreText = formatScore(record.category, record.score, lang)
 
   async function fire() {
+    if (!uid) { router.push('/register'); return } // visitors: 🔥 needs an account
     if (busy || mine) return
     setBusy(true)
     const next = !fired

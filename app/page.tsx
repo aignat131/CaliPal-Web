@@ -10,12 +10,9 @@ export default function RootPage() {
 
   useEffect(() => {
     if (loading) return
-    if (user) {
-      router.replace('/home')
-    } else {
-      const hasSeenMapIntro = localStorage.getItem('calipal_map_intro_done')
-      router.replace(hasSeenMapIntro ? '/home' : '/map')
-    }
+    // Visitors start on the PR rankings (sign in / sign up at the bottom).
+    // No map here: location is only requested when opening the map from Workout.
+    router.replace(user ? '/home' : '/records')
   }, [user, loading, router])
 
   return (
