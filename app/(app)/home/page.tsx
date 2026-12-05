@@ -12,6 +12,7 @@ import { useFocusTrap } from '@/lib/hooks/useFocusTrap'
 import type { UserDoc, CommunityDoc, PlannedTraining } from '@/types'
 import { X, ChevronLeft, ChevronRight, Check, HelpCircle, MapPin, Clock, Users, Shield, Calendar } from 'lucide-react'
 import { NotificationBell } from '@/components/layout/NotificationPanel'
+import { MessagesButton } from '@/components/chat/MessagesButton'
 import { useT } from '@/lib/context/LanguageContext'
 import { parseTrainingDateTime, formatTrainingDate, compareTrainingDatesAsc } from '@/lib/utils/trainingDateTime'
 import { HomeFeed } from './_components/HomeFeed'
@@ -145,6 +146,7 @@ export default function HomePage() {
                 </div>
               </Link>
             )}
+            {user && <MessagesButton uid={user.uid} />}
             {user && <NotificationBell uid={user.uid} />}
           </div>
         </div>
