@@ -1,5 +1,6 @@
 import type { Timestamp } from 'firebase/firestore'
 import type { ProgramWeek } from '@/lib/data/training-programs'
+import type { SurveyAnswers, PlanLevel, PlanPrefs } from '@/lib/programs/generate'
 
 export type LocationSharingMode = 'OFF' | 'FRIENDS_ONLY' | 'EVERYWHERE' | 'TRAINING_ONLY'
 
@@ -41,6 +42,23 @@ export interface UserDoc {
   /** App language, mirrored from the device so server-sent emails match it */
   language?: 'RO' | 'EN'
   completedPrograms?: number   // count of completed programs
+  /** Workout → Program tab: survey answers over time + chosen schedule. See lib/programs */
+  programPlan?: ProgramPlan
+  /** When the "build me a program" invitation was skipped (ms) — a later re-send shows it again */
+  programInviteDismissedAt?: number
+}
+
+export interface ProgramAssessment {
+  answers: SurveyAnswers
+  level: PlanLevel
+  /** ms */
+  at: number
+}
+
+export interface ProgramPlan {
+  prefs: PlanPrefs
+  /** Oldest first, capped */
+  assessments: ProgramAssessment[]
 }
 
 export interface CommunityDoc {
@@ -582,6 +600,8 @@ export interface ProgramEnrollment {
   completedDays: number
   dayProgress: Record<string, DayCompletion>
   exerciseSwaps: Record<string, string>
+  /** Training days in each week (newer enrollments), to find the next day */
+  daysPerWeek?: number[]
 }
 
 // ── Firestore-backed Training Programs ───────────────────────────────────────

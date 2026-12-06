@@ -9,8 +9,10 @@ import type { ExerciseType } from '@/lib/ml/form-coach'
 import FirstTimeHint from '@/components/ui/FirstTimeHint'
 import { useT } from '@/lib/context/LanguageContext'
 import { PushUpIcon, PullUpIcon, SquatIcon } from '@/components/icons'
+import type { User } from 'firebase/auth'
 import { WorkoutHistory } from './WorkoutHistory'
-import { getExerciseType } from '../_helpers'
+import { ProgramTab } from './program/ProgramTab'
+import { getExerciseType, type LoadTrainingPayload } from '../_helpers'
 
 const EXERCISE_ICONS: Record<string, React.ComponentType<{ width?: number; height?: number; className?: string }>> = {
   'Flotări': PushUpIcon,
@@ -56,6 +58,9 @@ export function WorkoutHomeTab({
   onVoiceLog,
   isActive,
   onQuickRecord,
+  user,
+  profileLoaded,
+  onStartProgramDay,
 }: {
   tab: number
   onTabChange: (t: number) => void
@@ -72,6 +77,9 @@ export function WorkoutHomeTab({
   onVoiceLog: () => void
   isActive?: boolean
   onQuickRecord?: (name: string, type: ExerciseType) => void
+  user: User | null
+  profileLoaded: boolean
+  onStartProgramDay: (payload: LoadTrainingPayload) => void
 }) {
   const t = useT()
   const [fabOpen, setFabOpen] = useState(false)
@@ -105,7 +113,7 @@ export function WorkoutHomeTab({
 
       {/* Tabs */}
       <div className="flex border-b border-white/10 mb-4 tab-bar">
-        {[t('workout.tab_home'), t('workout.tab_history')].map((label, i) => (
+        {[t('workout.tab_home'), t('workout.tab_program'), t('workout.tab_history')].map((label, i) => (
           <button key={i} onClick={() => onTabChange(i)}
             className={`flex-1 py-2.5 text-sm font-semibold transition-colors ${tab === i ? 'text-brand-green border-b-2 border-brand-green' : 'text-white/45'}`}>
             {label}
@@ -166,6 +174,10 @@ export function WorkoutHomeTab({
       )}
 
       {tab === 1 && (
+        <ProgramTab user={user} profile={profile} profileLoaded={profileLoaded} onStartDay={onStartProgramDay} />
+      )}
+
+      {tab === 2 && (
         <WorkoutHistory
           history={history}
           loading={historyLoading}

@@ -100,6 +100,7 @@ export default function TrainingDayPage({
         name: e.name,
         sets: e.sets,
         repsPerSet: e.repsPerSet,
+        metric: e.metric,
       })),
     }
     sessionStorage.setItem('calipal_load_training', JSON.stringify(payload))

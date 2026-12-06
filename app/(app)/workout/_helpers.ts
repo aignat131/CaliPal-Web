@@ -137,3 +137,13 @@ export function circuitAverage(circuit: WorkoutCircuit): number {
 export function circuitTotal(circuit: WorkoutCircuit): number {
   return circuit.rounds.reduce((sum, r) => sum + r.durationSeconds, 0)
 }
+
+/** What a program day / training card hands to the tracker (via sessionStorage or directly) */
+export interface LoadTrainingPayload {
+  name: string
+  exercises: { name: string; sets: number; repsPerSet: number; metric?: 'reps' | 'seconds' }[]
+  programId?: string
+  week?: number
+  day?: number
+  programSource?: 'hardcoded' | 'firestore'
+}

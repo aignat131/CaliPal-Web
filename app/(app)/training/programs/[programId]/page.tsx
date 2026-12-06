@@ -8,6 +8,7 @@ import { doc, getDoc } from 'firebase/firestore'
 import { db } from '@/lib/firebase/firestore'
 import { getProgramById, LEVEL_LABELS, type TrainingProgram, type ProgramDay } from '@/lib/data/training-programs'
 import { useProgramEnrollment } from '@/lib/hooks/useProgramEnrollment'
+import { daysPerWeek, nextProgramDay } from '@/lib/programs/progress'
 import type { FirestoreTrainingProgram, ProgramEnrollment } from '@/types'
 
 export default function ProgramDetailPage({ params }: { params: Promise<{ programId: string }> }) {
@@ -66,7 +67,7 @@ export default function ProgramDetailPage({ params }: { params: Promise<{ progra
   const programSource = hardcoded ? 'hardcoded' as const : 'firestore' as const
 
   async function handleEnroll() {
-    await enroll(programId, programSource, program!.name, program!.weeks.length, totalDays)
+    await enroll(programId, programSource, program!.name, program!.weeks.length, totalDays, daysPerWeek(program!.weeks))
   }
 
   async function handleAbandon() {
@@ -78,9 +79,12 @@ export default function ProgramDetailPage({ params }: { params: Promise<{ progra
     await restartProgram(programId)
   }
 
+  // From the program itself: the stored currentDay can point past the end of a week
+  const next = enrollment ? nextProgramDay(program.weeks, enrollment.dayProgress) : null
+
   function goToNextDay() {
-    if (!enrollment) return
-    router.push(`/training/programs/${programId}/week/${enrollment.currentWeek}/day/${enrollment.currentDay}`)
+    if (!next) return
+    router.push(`/training/programs/${programId}/week/${next.week}/day/${next.day}`)
   }
 
   const progressPct = enrollment ? Math.round((enrollment.completedDays / enrollment.totalDays) * 100) : 0
@@ -141,7 +145,7 @@ export default function ProgramDetailPage({ params }: { params: Promise<{ progra
                   <button onClick={goToNextDay}
                     className="w-full h-12 rounded-2xl font-black text-black flex items-center justify-center gap-2 text-sm"
                     style={{ backgroundColor: 'var(--accent)' }}>
-                    Continuă — Săpt. {enrollment!.currentWeek}, Ziua {enrollment!.currentDay}
+                    Continuă — Săpt. {next?.week ?? enrollment!.currentWeek}, Ziua {next?.day ?? enrollment!.currentDay}
                   </button>
                   <button onClick={handleAbandon}
                     className="w-full h-10 rounded-xl text-white/40 text-xs font-bold flex items-center justify-center gap-1.5 hover:text-red-400 transition-colors">
@@ -195,6 +199,7 @@ export default function ProgramDetailPage({ params }: { params: Promise<{ progra
                     dayIndex={dayIdx}
                     day={day}
                     enrollment={enrollment}
+                    isNext={next?.week === week.weekNumber && next?.day === dayIdx + 1}
                   />
                 ))}
               </div>
@@ -208,21 +213,20 @@ export default function ProgramDetailPage({ params }: { params: Promise<{ progra
 }
 
 function DayCard({
-  programId, weekNumber, dayIndex, day, enrollment,
+  programId, weekNumber, dayIndex, day, enrollment, isNext,
 }: {
   programId: string
   weekNumber: number
   dayIndex: number
   day: ProgramDay
   enrollment: ProgramEnrollment | null
+  isNext: boolean
 }) {
   const exerciseCount = day.exercises.length
   const totalSets = day.exercises.reduce((s, e) => s + e.sets, 0)
   const dayKey = `w${weekNumber}_d${dayIndex + 1}`
   const isDone = !!enrollment?.dayProgress[dayKey]
-  const isCurrent = enrollment?.status === 'active'
-    && enrollment.currentWeek === weekNumber
-    && enrollment.currentDay === dayIndex + 1
+  const isCurrent = enrollment?.status === 'active' && isNext
 
   return (
     <Link href={`/training/programs/${programId}/week/${weekNumber}/day/${dayIndex + 1}`}>

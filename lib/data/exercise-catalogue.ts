@@ -22,6 +22,8 @@ export const DEFAULT_EXERCISE_CATALOGUE: CatalogueEntry[] = [
   { name: 'Tracțiuni înalte',   category: 'Trageri',   metric: 'reps'    },
   // ── Împingeri ────────────────────────────────────────────────────────────────
   { name: 'Flotări',            category: 'Împingeri', metric: 'reps'    },
+  { name: 'Flotări pe genunchi', category: 'Împingeri', metric: 'reps'    },
+  { name: 'Flotări înclinate',  category: 'Împingeri', metric: 'reps'    },
   { name: 'Diamond Push-up',    category: 'Împingeri', metric: 'reps'    },
   { name: 'Pike Push-up',       category: 'Împingeri', metric: 'reps'    },
   { name: 'Handstand Push-up',  category: 'Împingeri', metric: 'reps'    },

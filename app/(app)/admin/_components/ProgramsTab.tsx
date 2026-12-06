@@ -7,8 +7,11 @@ import {
 } from 'firebase/firestore'
 import { db } from '@/lib/firebase/firestore'
 import type { FirestoreTrainingProgram } from '@/types'
-import { Plus, Trash2, Pencil, BookOpen } from 'lucide-react'
+import { Plus, Trash2, Pencil, BookOpen, Send, Square } from 'lucide-react'
 import ProgramForm from '@/components/training/ProgramForm'
+import { useAuth } from '@/lib/hooks/useAuth'
+import { setProgramInvite, useProgramInvite, NEW_USER_DAYS } from '@/lib/programs/invite'
+import { isPersonalProgram } from '@/lib/programs/api'
 
 const LEVEL_LABELS: Record<string, string> = { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced' }
 
@@ -23,7 +26,8 @@ export function ProgramsTab() {
     const unsub = onSnapshot(
       query(collection(db, 'training_programs'), orderBy('order', 'asc')),
       snap => {
-        setPrograms(snap.docs.map(d => ({ id: d.id, ...d.data() }) as FirestoreTrainingProgram))
+        // Users' personalized programs (Workout → Program) are private: not managed here
+        setPrograms(snap.docs.filter(d => !isPersonalProgram(d.id)).map(d => ({ id: d.id, ...d.data() }) as FirestoreTrainingProgram))
         setLoading(false)
       },
       () => setLoading(false),
@@ -47,6 +51,8 @@ export function ProgramsTab() {
 
   return (
     <div>
+      <InviteSwitch />
+
       <button
         onClick={() => { setEditProgram(null); setShowForm(true) }}
         className="w-full h-11 rounded-xl mb-4 border border-blue-400/40 text-blue-400 text-sm font-bold flex items-center justify-center gap-2"
@@ -122,6 +128,70 @@ export function ProgramsTab() {
             </div>
           )
         })}
+      </div>
+    </div>
+  )
+}
+
+/** Send (or stop) the "build me a program" invitation for existing users */
+function InviteSwitch() {
+  const { user } = useAuth()
+  const { sentAt, loaded } = useProgramInvite()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function set(send: boolean) {
+    if (!user) return
+    const msg = send
+      ? (sentAt
+        ? 'Retrimiți invitația? O vor vedea din nou și cei care au sărit-o.'
+        : 'Trimiți invitația „Vrei un program făcut pentru tine?" tuturor utilizatorilor care nu și-au făcut încă un program?')
+      : 'Oprești invitația? Utilizatorii existenți nu o vor mai vedea (cei noi o primesc în continuare).'
+    if (!confirm(msg)) return
+    setBusy(true)
+    setError(null)
+    try { await setProgramInvite(send, user.uid) }
+    catch { setError('Nu s-a putut salva.') }
+    finally { setBusy(false) }
+  }
+
+  const sentLabel = sentAt ? new Date(sentAt).toLocaleString('ro-RO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : null
+
+  return (
+    <div className="rounded-2xl p-4 mb-4" style={{ backgroundColor: 'var(--app-surface)', border: '1px solid rgba(var(--accent-rgb), 0.25)' }}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-sm font-black text-white">Invitație „Programul meu&rdquo;</p>
+          <p className="text-[11px] text-white/45 mt-1 leading-snug">
+            Cardul din Workout → Program care îi invită să-și construiască un program.
+            Utilizatorii noi (cont mai nou de {NEW_USER_DAYS} zile) și vizitatorii îl primesc automat;
+            ceilalți doar după ce îl trimiți de aici.
+          </p>
+        </div>
+        <span className={`text-[10px] font-black px-2 py-0.5 rounded-full flex-shrink-0 ${sentAt ? 'bg-brand-green/20 text-brand-green' : 'bg-white/10 text-white/40'}`}>
+          {!loaded ? '…' : sentAt ? 'TRIMISĂ' : 'NETRIMISĂ'}
+        </span>
+      </div>
+      {sentLabel && <p className="text-[11px] text-white/35 mt-2">Trimisă pe {sentLabel}</p>}
+      {error && <p className="text-[11px] text-red-400 mt-2">{error}</p>}
+      <div className="flex gap-2 mt-3">
+        <button
+          onClick={() => set(true)}
+          disabled={busy || !loaded}
+          className="flex-1 h-10 rounded-xl text-xs font-black text-black flex items-center justify-center gap-1.5 disabled:opacity-40"
+          style={{ backgroundColor: 'var(--accent)' }}
+        >
+          <Send size={13} /> {sentAt ? 'Retrimite' : 'Trimite invitația'}
+        </button>
+        {sentAt && (
+          <button
+            onClick={() => set(false)}
+            disabled={busy}
+            className="h-10 px-4 rounded-xl text-xs font-bold text-white/60 bg-white/8 flex items-center justify-center gap-1.5 disabled:opacity-40"
+          >
+            <Square size={11} /> Oprește
+          </button>
+        )}
       </div>
     </div>
   )

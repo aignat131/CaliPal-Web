@@ -122,6 +122,20 @@ describe('community hardening (Dec 2026)', () => {
   })
 })
 
+describe('Program invitation switch', () => {
+  it('everyone reads it, only a superadmin sends or stops it', async () => {
+    const admin = env.authenticatedContext('root', { superAdmin: true }).firestore()
+    const send = { sentAt: serverTimestamp(), updatedAt: serverTimestamp(), updatedBy: 'root' }
+    await assertSucceeds(setDoc(doc(admin, 'app_config', 'programInvite'), send))
+    await assertSucceeds(setDoc(doc(admin, 'app_config', 'programInvite'), { ...send, sentAt: null }))
+    await assertSucceeds(getDoc(doc(guest(), 'app_config', 'programInvite')))
+    await assertFails(setDoc(doc(as('ana'), 'app_config', 'programInvite'), send))
+    // No back- or future-dating, no extra fields
+    await assertFails(setDoc(doc(admin, 'app_config', 'programInvite'), { ...send, sentAt: t0 }))
+    await assertFails(setDoc(doc(admin, 'app_config', 'programInvite'), { ...send, extra: 1 }))
+  })
+})
+
 describe('PR exercise catalogue', () => {
   const list = { exercises: [{ id: 'dips', name: { RO: 'Dips', EN: 'Dips' }, category: 'reps' }] }
   it('everyone reads it, only a superadmin writes it', async () => {

@@ -676,7 +676,171 @@ const PPL_SPLIT: TrainingProgram = {
   ],
 }
 
-export const ALL_PROGRAMS: TrainingProgram[] = [FUNDAMENT, MUSCLE_UP_PROG, CORE_STATICS, PPL_SPLIT]
+// ── Goal programs, built from one week of templates ──────────────────────────
+
+type TemplateExercise = ProgramExercise & { /** same reps every week (negatives, weighted work) */ fixed?: boolean }
+interface TemplateDay { dayLabel: string; exercises: TemplateExercise[] }
+
+/**
+ * Repeats a week of training days, scaling reps/seconds by each week's factor.
+ * The final day's listed exercises get a "test" note so the program ends with a max test.
+ */
+function progressive(days: TemplateDay[], weekLabels: string[], factors: number[], testNote = 'Ultima serie: cât de multe poți (test)'): ProgramWeek[] {
+  return weekLabels.map((label, wi) => ({
+    weekNumber: wi + 1,
+    weekLabel: `Săptămâna ${wi + 1} — ${label}`,
+    days: days.map((d, di) => {
+      const isTest = wi === weekLabels.length - 1 && di === days.length - 1
+      return {
+        dayLabel: d.dayLabel,
+        restDay: false,
+        exercises: d.exercises.map(({ fixed, ...e }) => {
+          const repsPerSet = fixed ? e.repsPerSet : Math.max(1, Math.round(e.repsPerSet * factors[wi]))
+          const notes = [e.notes, isTest && !fixed ? testNote : undefined].filter(Boolean).join(' · ')
+          return { ...e, repsPerSet, ...(notes ? { notes } : { notes: undefined }) }
+        }),
+      }
+    }),
+  }))
+}
+
+const PRIMA_FLOTARE: TrainingProgram = {
+  id: 'prima-flotare',
+  name: 'Prima Flotare',
+  description: 'Nu poți face încă o flotare clasică? Pornești de la flotări înclinate și pe genunchi, lucrezi coborârea controlată și în 4 săptămâni îți faci prima flotare completă.',
+  level: 'beginner',
+  durationWeeks: 4,
+  focusEmoji: '💪',
+  focusLabel: 'Prima flotare',
+  weeks: progressive([
+    { dayLabel: 'Zi 1 — Înclinate & Negative', exercises: [
+      { name: 'Flotări înclinate', sets: 3, repsPerSet: 8, metric: 'reps', notes: 'Mâinile pe o bancă sau pe masă' },
+      { name: 'Flotări', sets: 3, repsPerSet: 3, metric: 'reps', fixed: true, notes: 'Doar coborârea, în 3-4 secunde' },
+      { name: 'Plank', sets: 3, repsPerSet: 20, metric: 'seconds' },
+      { name: 'Squaturi', sets: 3, repsPerSet: 12, metric: 'reps' },
+    ] },
+    { dayLabel: 'Zi 2 — Genunchi & Izometrie', exercises: [
+      { name: 'Flotări pe genunchi', sets: 3, repsPerSet: 6, metric: 'reps' },
+      { name: 'Flotare izometrică', sets: 3, repsPerSet: 15, metric: 'seconds', notes: 'Ține poziția de sus, corpul drept' },
+      { name: 'Hollow Body Hold', sets: 3, repsPerSet: 15, metric: 'seconds' },
+    ] },
+    { dayLabel: 'Zi 3 — Volum', exercises: [
+      { name: 'Flotări înclinate', sets: 3, repsPerSet: 10, metric: 'reps' },
+      { name: 'Flotări pe genunchi', sets: 3, repsPerSet: 6, metric: 'reps' },
+      { name: 'Flotări', sets: 3, repsPerSet: 3, metric: 'reps', notes: 'Negative — sau complete, dacă reușești' },
+    ] },
+  ], ['Fundament', 'Progres', 'Intensitate', 'Prima flotare'], [1, 1.2, 1.4, 1]),
+}
+
+const PRIMA_TRACTIUNE: TrainingProgram = {
+  id: 'prima-tractiune',
+  name: 'Prima Tracțiune',
+  description: 'De la atârnat la bară la prima tracțiune completă în 6 săptămâni: dead hang, australian pull-ups, tracțiuni negative și forță în spate.',
+  level: 'beginner',
+  durationWeeks: 6,
+  focusEmoji: '🦾',
+  focusLabel: 'Prima tracțiune',
+  weeks: progressive([
+    { dayLabel: 'Zi 1 — Atârnat & Negative', exercises: [
+      { name: 'Dead Hang', sets: 3, repsPerSet: 20, metric: 'seconds' },
+      { name: 'Australian Pull-up', sets: 3, repsPerSet: 5, metric: 'reps' },
+      { name: 'Tracțiuni negative', sets: 3, repsPerSet: 2, metric: 'reps', notes: 'Sari sus și coboară în 4-5 secunde' },
+      { name: 'Hollow Body Hold', sets: 3, repsPerSet: 20, metric: 'seconds' },
+    ] },
+    { dayLabel: 'Zi 2 — Forță în spate', exercises: [
+      { name: 'Atârnat cu brațele flexate', sets: 3, repsPerSet: 5, metric: 'seconds', notes: 'Bărbia peste bară' },
+      { name: 'Australian Pull-up', sets: 3, repsPerSet: 6, metric: 'reps' },
+      { name: 'Arch Body Hold', sets: 3, repsPerSet: 20, metric: 'seconds' },
+      { name: 'Flotări pe genunchi', sets: 3, repsPerSet: 8, metric: 'reps' },
+    ] },
+    { dayLabel: 'Zi 3 — Negative', exercises: [
+      { name: 'Tracțiuni negative', sets: 4, repsPerSet: 2, metric: 'reps' },
+      { name: 'Dead Hang', sets: 3, repsPerSet: 25, metric: 'seconds' },
+      { name: 'Tracțiuni', sets: 2, repsPerSet: 1, metric: 'reps', notes: 'Încearcă o tracțiune completă' },
+    ] },
+  ], ['Atârnat', 'Control', 'Negative', 'Forță', 'Volum', 'Prima tracțiune'], [1, 1.15, 1.3, 1.45, 1.6, 1.2]),
+}
+
+const ZECE_MINUTE: TrainingProgram = {
+  id: 'zece-minute-zilnic',
+  name: '10 Minute pe Zi',
+  description: 'Pentru zilele aglomerate: 5 circuite scurte pe săptămână cu flotări, genuflexiuni și abdomen. Fără echipament, oriunde.',
+  level: 'beginner',
+  durationWeeks: 4,
+  focusEmoji: '⏱️',
+  focusLabel: 'Rapid & zilnic',
+  weeks: progressive([
+    { dayLabel: 'Zi 1 — Flotări & Picioare', exercises: [
+      { name: 'Flotări', sets: 3, repsPerSet: 6, metric: 'reps', notes: 'Circuit · Pe genunchi, dacă e nevoie' },
+      { name: 'Squaturi', sets: 3, repsPerSet: 15, metric: 'reps' },
+      { name: 'Plank', sets: 3, repsPerSet: 20, metric: 'seconds' },
+    ] },
+    { dayLabel: 'Zi 2 — Abdomen', exercises: [
+      { name: 'Leg Raises', sets: 3, repsPerSet: 8, metric: 'reps', notes: 'Circuit' },
+      { name: 'Mountain Climbers', sets: 3, repsPerSet: 20, metric: 'reps' },
+      { name: 'Hollow Body Hold', sets: 3, repsPerSet: 15, metric: 'seconds' },
+    ] },
+    { dayLabel: 'Zi 3 — Flotări & Fandări', exercises: [
+      { name: 'Flotări', sets: 3, repsPerSet: 6, metric: 'reps', notes: 'Circuit' },
+      { name: 'Lunges', sets: 3, repsPerSet: 8, metric: 'reps', notes: 'Pe fiecare picior' },
+      { name: 'Plank', sets: 3, repsPerSet: 25, metric: 'seconds' },
+    ] },
+    { dayLabel: 'Zi 4 — Abdomen', exercises: [
+      { name: 'Plank', sets: 3, repsPerSet: 30, metric: 'seconds', notes: 'Circuit' },
+      { name: 'Leg Raises', sets: 3, repsPerSet: 10, metric: 'reps' },
+      { name: 'Mountain Climbers', sets: 3, repsPerSet: 20, metric: 'reps' },
+    ] },
+    { dayLabel: 'Zi 5 — Mix', exercises: [
+      { name: 'Burpees', sets: 3, repsPerSet: 6, metric: 'reps', notes: 'Circuit' },
+      { name: 'Flotări', sets: 3, repsPerSet: 6, metric: 'reps' },
+      { name: 'Squaturi', sets: 3, repsPerSet: 15, metric: 'reps' },
+    ] },
+  ], ['Start', 'Ritm', 'Intensitate', 'Test'], [1, 1.2, 1.35, 1.1]),
+}
+
+const FORTA_AVANSAT: TrainingProgram = {
+  id: 'forta-avansat',
+  name: 'Forță Avansată',
+  description: 'Pentru cei cu 15+ tracțiuni și 30+ flotări: lucru cu greutate, muscle-ups, handstand și front lever, 4 zile pe săptămână.',
+  level: 'advanced',
+  durationWeeks: 4,
+  focusEmoji: '🏋️',
+  focusLabel: 'Forță maximă',
+  weeks: progressive([
+    { dayLabel: 'Zi 1 — Trageri grele', exercises: [
+      { name: 'Tracțiuni cu greutate', sets: 5, repsPerSet: 5, metric: 'reps', fixed: true, notes: '+5-15 kg, crește greutatea săptămânal' },
+      { name: 'Chest-to-Bar', sets: 4, repsPerSet: 5, metric: 'reps' },
+      { name: 'Front Lever', sets: 4, repsPerSet: 8, metric: 'seconds', notes: 'Tuck sau advanced tuck' },
+      { name: 'Hollow Body Hold', sets: 3, repsPerSet: 30, metric: 'seconds' },
+    ] },
+    { dayLabel: 'Zi 2 — Împingeri grele', exercises: [
+      { name: 'Dips cu greutate', sets: 5, repsPerSet: 5, metric: 'reps', fixed: true, notes: '+10-20 kg' },
+      { name: 'Handstand Push-up', sets: 4, repsPerSet: 3, metric: 'reps', notes: 'La perete' },
+      { name: 'Diamond Push-up', sets: 3, repsPerSet: 15, metric: 'reps' },
+      { name: 'L-Sit', sets: 4, repsPerSet: 15, metric: 'seconds' },
+    ] },
+    { dayLabel: 'Zi 3 — Picioare & Core', exercises: [
+      { name: 'Pistol Squat', sets: 4, repsPerSet: 6, metric: 'reps', notes: 'Pe fiecare picior' },
+      { name: 'Box Jump', sets: 4, repsPerSet: 8, metric: 'reps' },
+      { name: 'Lunges', sets: 3, repsPerSet: 12, metric: 'reps' },
+      { name: 'Dragon Flag', sets: 3, repsPerSet: 5, metric: 'reps' },
+    ] },
+    { dayLabel: 'Zi 4 — Skill & Volum', exercises: [
+      { name: 'Muscle-Up', sets: 5, repsPerSet: 2, metric: 'reps' },
+      { name: 'Handstand Hold', sets: 4, repsPerSet: 30, metric: 'seconds' },
+      { name: 'Tracțiuni', sets: 3, repsPerSet: 12, metric: 'reps' },
+      { name: 'Dips', sets: 3, repsPerSet: 15, metric: 'reps' },
+    ] },
+  ], ['Bază', 'Încărcare', 'Vârf', 'Test'], [1, 1.15, 1.3, 1]),
+}
+
+export const ALL_PROGRAMS: TrainingProgram[] = [
+  FUNDAMENT, PRIMA_FLOTARE, PRIMA_TRACTIUNE, ZECE_MINUTE,
+  MUSCLE_UP_PROG, CORE_STATICS, PPL_SPLIT, FORTA_AVANSAT,
+]
+
+/** Library groups for the Program tab */
+export const GOAL_PROGRAM_IDS = ['prima-flotare', 'prima-tractiune', 'skill-muscle-up', 'zece-minute-zilnic']
 
 export function getProgramById(id: string): TrainingProgram | undefined {
   return ALL_PROGRAMS.find(p => p.id === id)

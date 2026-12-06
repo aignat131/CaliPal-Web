@@ -98,6 +98,14 @@ service cloud.firestore {
         && request.resource.data.exercises.size() <= 100;
     }
 
+    // When the Program-tab invitation goes out to existing users (Admin → Programe)
+    match /app_config/programInvite {
+      allow read: if true;
+      allow write: if isSuperAdmin()
+        && request.resource.data.keys().hasOnly(['sentAt', 'updatedAt', 'updatedBy'])
+        && (request.resource.data.sentAt == null || request.resource.data.sentAt == request.time);
+    }
+
     match /app_config/quotes {
       allow read: if true;
       allow write: if isSuperAdmin()

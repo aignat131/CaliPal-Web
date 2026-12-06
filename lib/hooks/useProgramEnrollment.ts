@@ -8,6 +8,7 @@ import {
 import { db } from '@/lib/firebase/firestore'
 import { useAuth } from './useAuth'
 import type { ProgramEnrollment } from '@/types'
+import { advanceDay } from '@/lib/programs/progress'
 
 export function useProgramEnrollment() {
   const { user } = useAuth()
@@ -40,6 +41,7 @@ export function useProgramEnrollment() {
     programName: string,
     totalWeeks: number,
     totalDays: number,
+    daysPerWeek?: number[],
   ) => {
     if (!user) return
     const enrollment: Omit<ProgramEnrollment, 'programId'> = {
@@ -55,6 +57,7 @@ export function useProgramEnrollment() {
       completedDays: 0,
       dayProgress: {},
       exerciseSwaps: {},
+      ...(daysPerWeek && { daysPerWeek }),
     }
     await setDoc(doc(db, 'users', user.uid, 'program_enrollments', programId), enrollment)
     await updateDoc(doc(db, 'users', user.uid), { activeProgramId: programId })
@@ -169,29 +172,14 @@ export function useProgramEnrollment() {
   }
 }
 
-/** Find the next incomplete day after the current one. */
+/** Find the position after the day just completed. */
 function findNextDay(
   enrollment: ProgramEnrollment,
   currentWeek: number,
   currentDay: number,
 ): { nextWeek: number; nextDay: number } {
-  // Simple advance: move to next day, wrapping weeks
-  // Since we don't have the full program structure here, just advance linearly
-  // The UI will handle showing the correct position based on the actual program data
-  const totalWeeks = enrollment.totalWeeks
-  let w = currentWeek
-  let d = currentDay + 1
-
-  // Simple heuristic: if day exceeds a reasonable bound, advance week
-  // The actual day count per week varies, so we use a generous upper bound
-  if (d > 7) {
-    w++
-    d = 1
-  }
-  if (w > totalWeeks) {
-    w = totalWeeks
-    d = currentDay
-  }
-
-  return { nextWeek: w, nextDay: d }
+  // Older enrollments don't store the week lengths: assume up to 7 days a week
+  const perWeek = enrollment.daysPerWeek ?? Array.from({ length: enrollment.totalWeeks }, () => 7)
+  const { week, day } = advanceDay(perWeek, currentWeek, currentDay)
+  return { nextWeek: week, nextDay: day }
 }

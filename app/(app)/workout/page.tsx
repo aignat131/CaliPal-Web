@@ -16,7 +16,7 @@ import { useMyProfile } from '@/lib/hooks/useMyProfile'
 import { useT } from '@/lib/context/LanguageContext'
 import { useWorkout } from '@/lib/context/WorkoutContext'
 import { DEFAULT_EXERCISE_CATALOGUE, getCategory, type CatalogueEntry } from '@/lib/data/exercise-catalogue'
-import { localDate, totalRepsInWorkout, formatDuration, getExerciseType, norm, competitiveRepsByExercise } from './_helpers'
+import { localDate, totalRepsInWorkout, formatDuration, getExerciseType, norm, competitiveRepsByExercise, type LoadTrainingPayload } from './_helpers'
 import type { ExerciseType } from '@/lib/ml/form-coach'
 import RepCounterModal, { REP_SESSION_KEY } from '@/components/workout/RepCounterModal'
 import UnifiedRepCounterModal, { UNIFIED_SESSION_KEY } from '@/components/workout/UnifiedRepCounterModal'
@@ -40,6 +40,8 @@ import type { StretchRoutine } from '@/lib/data/stretch-routines'
 import type { HoldSession, StretchSession } from '@/types'
 
 const AUTH_REDIRECT_KEY = 'calipal_auth_redirect'
+/** Workout tabs: Home · Program · History */
+const HISTORY_TAB = 2
 
 type Screen = 'home' | 'active' | 'postdetails' | 'summary' | 'autocount' | 'spiderman' | 'holdtimer' | 'stretchtimer'
 
@@ -55,7 +57,7 @@ interface PendingWorkoutData {
 
 export default function WorkoutPage() {
   const { user } = useAuth()
-  const { profile } = useMyProfile()
+  const { profile, profileLoaded } = useMyProfile()
   const t = useT()
   const [tab, setTab] = useState(0)
 
@@ -220,31 +222,31 @@ export default function WorkoutPage() {
     return unsub
   }, [])
 
+  /** Load a program day (or community training) into the tracker and start it */
+  function loadTraining(parsed: LoadTrainingPayload) {
+    const mapped: WorkoutExercise[] = parsed.exercises
+      .filter(e => e.name.trim())
+      .map(e => ({
+        name: e.name,
+        category: getCategory(e.name, catalogue),
+        // Holds (plank, dead hang…) are targets in seconds, not reps
+        sets: Array.from({ length: e.sets }, () => (e.metric === 'seconds' ? { durationSeconds: e.repsPerSet } : { reps: e.repsPerSet })),
+        fromProgram: true,
+      }))
+    if (parsed.programId && parsed.week && parsed.day && parsed.programSource) {
+      setProgramRefState({ programId: parsed.programId, week: parsed.week, day: parsed.day, programSource: parsed.programSource })
+    } else {
+      setProgramRefState(null)
+    }
+    if (mapped.length > 0) { ctxStart(mapped); setScreen('active') }
+  }
+
   useEffect(() => {
     const saved = sessionStorage.getItem('calipal_load_training')
     if (!saved) return
     sessionStorage.removeItem('calipal_load_training')
     try {
-      const parsed = JSON.parse(saved) as {
-        name: string
-        exercises: { name: string; sets: number; repsPerSet: number }[]
-        programId?: string
-        week?: number
-        day?: number
-        programSource?: 'hardcoded' | 'firestore'
-      }
-      const mapped: WorkoutExercise[] = parsed.exercises
-        .filter(e => e.name.trim())
-        .map(e => ({
-          name: e.name,
-          category: getCategory(e.name, catalogue),
-          sets: Array.from({ length: e.sets }, () => ({ reps: e.repsPerSet })),
-          fromProgram: true,
-        }))
-      if (parsed.programId && parsed.week && parsed.day && parsed.programSource) {
-        setProgramRefState({ programId: parsed.programId, week: parsed.week, day: parsed.day, programSource: parsed.programSource })
-      }
-      if (mapped.length > 0) { ctxStart(mapped); setScreen('active') }
+      loadTraining(JSON.parse(saved) as LoadTrainingPayload)
     } catch { /* ignore malformed data */ }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -789,7 +791,7 @@ export default function WorkoutPage() {
       {screen === 'summary' && lastWorkout && (
         <WorkoutSummaryCard
           workout={lastWorkout}
-          onDone={() => { setScreen('home'); setTab(1); setAutoOpenShare(false) }}
+          onDone={() => { setScreen('home'); setTab(HISTORY_TAB); setAutoOpenShare(false) }}
           userId={user?.uid ?? ''}
           userDisplayName={profile?.displayName ?? user?.displayName ?? ''}
           userPhotoURL={profile?.photoUrl ?? user?.photoURL ?? null}
@@ -963,6 +965,13 @@ export default function WorkoutPage() {
           onVoiceLog={() => setVoiceMode('home')}
           isActive={isActive}
           onQuickRecord={handleQuickRecord}
+          user={user}
+          profileLoaded={profileLoaded}
+          onStartProgramDay={payload => {
+            // Don't silently replace a workout that's still running
+            if (isActive && !confirm(t('plan.replace_workout'))) return
+            loadTraining(payload)
+          }}
         />
       )}
 
