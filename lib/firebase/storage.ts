@@ -91,3 +91,45 @@ export async function uploadFormCheckVideo(userId: string, timestamp: number, fi
   await uploadBytes(storageRef, file)
   return getDownloadURL(storageRef)
 }
+
+// ── Daily pic (community feed) ───────────────────────────────────────────────
+export const DAILY_VIDEO_MAX_SECONDS = 15
+const DAILY_VIDEO_MAX_BYTES = 30 * 1024 * 1024 // 30 MB
+
+/** Duration of a local video file in seconds (NaN if the browser can't read it). */
+export function videoDuration(file: File): Promise<number> {
+  return new Promise(resolve => {
+    const url = URL.createObjectURL(file)
+    const v = document.createElement('video')
+    v.preload = 'metadata'
+    v.onloadedmetadata = () => { URL.revokeObjectURL(url); resolve(v.duration) }
+    v.onerror = () => { URL.revokeObjectURL(url); resolve(NaN) }
+    v.src = url
+  })
+}
+
+/**
+ * One photo or short video per member per day. Stored at daily_pics/{communityId}/{uid}_{day};
+ * a second upload the same day overwrites the first.
+ */
+export async function uploadDailyPic(
+  communityId: string, uid: string, day: string, file: File,
+): Promise<{ url: string; mediaType: 'image' | 'video' }> {
+  const storageRef = ref(storage, `daily_pics/${communityId}/${uid}_${day}`)
+  if (file.type.startsWith('video/')) {
+    if (!ALLOWED_VIDEO_TYPES.includes(file.type))
+      throw new Error('Tip fișier invalid. Acceptat: MP4, WebM, MOV.')
+    if (file.size > DAILY_VIDEO_MAX_BYTES)
+      throw new Error('Videoclipul depășește limita de 30 MB.')
+    const secs = await videoDuration(file)
+    if (secs > DAILY_VIDEO_MAX_SECONDS + 0.5)
+      throw new Error(`Videoclipul poate avea maxim ${DAILY_VIDEO_MAX_SECONDS} secunde.`)
+    await uploadBytes(storageRef, file, { contentType: file.type })
+    return { url: await getDownloadURL(storageRef), mediaType: 'video' }
+  }
+  validateImageType(file)
+  const compressed = await compressImage(file, { maxDimension: 1080, quality: 0.82 })
+  validateImage(compressed)
+  await uploadBytes(storageRef, compressed, { contentType: 'image/jpeg' })
+  return { url: await getDownloadURL(storageRef), mediaType: 'image' }
+}

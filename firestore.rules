@@ -371,6 +371,32 @@ service cloud.firestore {
         allow write: if false;
       }
 
+      // ── Daily pic: one photo / short video per member per day ─────────────
+      // Doc id is {yyyy-MM-dd}_{uid}; posting needs the community toggle
+      // (communities/{id}.dailyPicEnabled, set by the Fondator or a superadmin).
+      match /dailyPics/{picId} {
+        allow read: if isCommunityMember(communityId) || isSuperAdmin();
+        allow create, update: if isCommunityMember(communityId)
+          && get(/databases/$(database)/documents/communities/$(communityId)).data.get('dailyPicEnabled', false) == true
+          && request.resource.data.authorId == request.auth.uid
+          && picId == request.resource.data.day + '_' + request.auth.uid
+          && request.resource.data.day is string
+          && request.resource.data.day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+          && request.resource.data.mediaType in ['image', 'video']
+          && request.resource.data.mediaUrl is string
+          && request.resource.data.mediaUrl.size() <= 2000
+          && (!('caption' in request.resource.data)
+              || (request.resource.data.caption is string && request.resource.data.caption.size() <= 150))
+          && request.resource.data.keys().hasOnly(['authorId', 'authorName', 'authorPhotoUrl', 'day',
+               'mediaUrl', 'mediaType', 'caption', 'createdAt'])
+          && request.resource.data.createdAt == request.time;
+        allow delete: if isAuth() && (
+          request.auth.uid == resource.data.authorId ||
+          isCommunityStaff(communityId) ||
+          isSuperAdmin()
+        );
+      }
+
       match /posts/{postId} {
         allow read: if isAuth();
         allow create: if isCommunityMember(communityId)

@@ -70,6 +70,18 @@ service firebase.storage {
         && request.resource.size <= 8 * 1024 * 1024;
     }
 
+    // Daily pic — {uid}_{yyyy-MM-dd}: a member's photo or short video of the day.
+    // Only the uploader writes their own file, and only while the community has it on.
+    match /daily_pics/{communityId}/{fileName} {
+      allow read: if isAuth();
+      allow create, update: if isCommunityMember(communityId)
+        && fileName.matches(request.auth.uid + '_[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && firestore.get(/databases/(default)/documents/communities/$(communityId)).data.get('dailyPicEnabled', false) == true
+        && ((request.resource.contentType.matches('image/.*') && request.resource.size <= 8 * 1024 * 1024)
+            || (request.resource.contentType.matches('video/.*') && request.resource.size <= 30 * 1024 * 1024));
+      allow delete: if isAuth() && fileName.matches(request.auth.uid + '_.*');
+    }
+
     // Chat images — only conversation participants can upload
     match /chatImages/{conversationId}/{fileName} {
       allow read: if isAuth();

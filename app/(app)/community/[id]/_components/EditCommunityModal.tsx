@@ -5,6 +5,7 @@ import { doc, updateDoc } from 'firebase/firestore'
 import { db } from '@/lib/firebase/firestore'
 import { uploadCommunityPhoto } from '@/lib/firebase/storage'
 import { useFocusTrap } from '@/lib/hooks/useFocusTrap'
+import { useT } from '@/lib/context/LanguageContext'
 import type { CommunityDoc } from '@/types'
 import { X, Camera } from 'lucide-react'
 
@@ -14,6 +15,8 @@ export function EditCommunityModal({ community, onClose }: {
 }) {
   const [name, setName] = useState(community.name)
   const [description, setDescription] = useState(community.description ?? '')
+  const [dailyPicEnabled, setDailyPicEnabled] = useState(!!community.dailyPicEnabled)
+  const t = useT()
   const [photoFile, setPhotoFile] = useState<File | null>(null)
   const [photoPreview, setPhotoPreview] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -42,6 +45,7 @@ export function EditCommunityModal({ community, onClose }: {
         name: name.trim(),
         description: description.trim(),
         imageUrl,
+        dailyPicEnabled,
       })
       onClose()
     } catch {
@@ -128,6 +132,21 @@ export function EditCommunityModal({ community, onClose }: {
               className="w-full rounded-xl px-3 py-2.5 text-sm text-white placeholder:text-white/30 outline-none border border-white/12 bg-white/7 focus:border-brand-green/50 transition-colors resize-none"
             />
           </div>
+
+          {/* Daily pic strip on the feed */}
+          <button type="button" role="switch" aria-checked={dailyPicEnabled}
+            onClick={() => setDailyPicEnabled(v => !v)}
+            className="flex items-center gap-3 rounded-xl px-3 py-3 border border-white/12 bg-white/5 text-left">
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-bold text-white">{t('daily_pic.setting')}</p>
+              <p className="text-[11px] text-white/45 leading-snug mt-0.5">{t('daily_pic.setting_sub')}</p>
+            </div>
+            <span className="relative w-11 h-6 rounded-full flex-shrink-0 transition-colors"
+              style={{ backgroundColor: dailyPicEnabled ? 'var(--accent)' : 'rgba(255,255,255,0.15)' }}>
+              <span className="absolute top-0.5 w-5 h-5 rounded-full bg-white transition-all"
+                style={{ left: dailyPicEnabled ? 22 : 2 }} />
+            </span>
+          </button>
 
           {error && <p className="text-xs text-red-400 px-1">{error}</p>}
 

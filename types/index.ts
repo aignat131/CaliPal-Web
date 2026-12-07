@@ -77,6 +77,21 @@ export interface CommunityDoc {
   verified?: boolean
   verifiedAt?: Timestamp | null
   createdAt: Timestamp | null
+  /** Daily pic strip on the feed — turned on by the Fondator or a superadmin */
+  dailyPicEnabled?: boolean
+}
+
+/** communities/{id}/dailyPics/{day}_{uid} — one photo or short video per member per day */
+export interface DailyPic {
+  id: string
+  authorId: string
+  authorName: string
+  authorPhotoUrl?: string | null
+  day: string // yyyy-MM-dd, Europe/Bucharest
+  mediaUrl: string
+  mediaType: 'image' | 'video'
+  caption?: string
+  createdAt: Timestamp | null
 }
 
 export interface CommunityMember {

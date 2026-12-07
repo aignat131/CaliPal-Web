@@ -679,6 +679,24 @@ const T: Record<string, { RO: string; EN: string }> = {
   'comm_detail.post_label':        { RO: 'Postare',                  EN: 'Post' },
   'comm_detail.no_posts_first':    { RO: 'Niciun post încă. Fii primul!', EN: 'No posts yet. Be the first!' },
 
+  // ── Daily pic (community feed) ──────────────────────────────────────────────
+  'daily_pic.title':          { RO: 'Poza zilei',                    EN: 'Daily pic' },
+  'daily_pic.count':          { RO: '{n} azi',                       EN: '{n} today' },
+  'daily_pic.add':            { RO: 'Adaugă',                        EN: 'Add' },
+  'daily_pic.yours':          { RO: 'Tu',                            EN: 'You' },
+  'daily_pic.empty':          { RO: 'Nimeni n-a postat azi. Arată-ne antrenamentul tău!', EN: 'Nobody posted today. Show us your workout!' },
+  'daily_pic.hint':           { RO: 'O poză sau un video scurt (max {s}s) din antrenamentul de azi.', EN: 'A photo or short video (max {s}s) from today\'s workout.' },
+  'daily_pic.pick':           { RO: 'Alege poză sau video',          EN: 'Choose photo or video' },
+  'daily_pic.caption':        { RO: 'Descriere (opțional)',          EN: 'Caption (optional)' },
+  'daily_pic.post':           { RO: 'Publică',                       EN: 'Post' },
+  'daily_pic.replace':        { RO: 'Înlocuiește poza de azi',       EN: 'Replace today\'s pic' },
+  'daily_pic.posted':         { RO: 'Poza zilei a fost publicată!',  EN: 'Daily pic posted!' },
+  'daily_pic.deleted':        { RO: 'Poza zilei a fost ștearsă.',    EN: 'Daily pic deleted.' },
+  'daily_pic.delete':         { RO: 'Șterge',                        EN: 'Delete' },
+  'daily_pic.error':          { RO: 'Nu am putut publica. Încearcă din nou.', EN: 'Could not post. Try again.' },
+  'daily_pic.setting':        { RO: 'Poza zilei în feed',            EN: 'Daily pic in the feed' },
+  'daily_pic.setting_sub':    { RO: 'Membrii pot posta zilnic o poză sau un video scurt din antrenament.', EN: 'Members can post one photo or short workout video each day.' },
+
   // ── Authentication Pages ─────────────────────────────────────────────────────
   'auth.back_to_login':      { RO: '← Înapoi la login',       EN: '← Back to login' },
   'auth.welcome_back':       { RO: 'Bine ai revenit',          EN: 'Welcome back' },

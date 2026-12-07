@@ -43,6 +43,7 @@ import { EditCommunityModal } from './_components/EditCommunityModal'
 import { JoinNotificationModal, MemberSheet } from './_components/MemberSheet'
 import { PostCard, PostDetailSheet } from './_components/PostCard'
 import { TrainingCard } from './_components/TrainingCard'
+import { DailyPicStrip } from './_components/DailyPicStrip'
 import {
   parseTrainingDateTime,
   compareTrainingDatesAsc,
@@ -905,6 +906,15 @@ export default function CommunityDetailPage() {
                   </div>
                 )}
               </div>
+            )}
+            {isMember && user && community.dailyPicEnabled && (
+              <DailyPicStrip
+                communityId={id}
+                myUid={user.uid}
+                myName={myName}
+                myPhoto={myPhoto ?? null}
+                canModerate={isSuperAdmin || myRole === 'ADMIN' || myRole === 'MODERATOR' || myRole === 'TRAINER'}
+              />
             )}
             {/* Interleaved feed: training photo cards + posts sorted chronologically */}
             {!postsLoaded
