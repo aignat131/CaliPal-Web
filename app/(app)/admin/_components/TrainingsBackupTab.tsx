@@ -40,6 +40,7 @@ export function TrainingsBackupTab() {
   const [mismatches, setMismatches] = useState<VerifyMismatch[] | null>(null)
   const [filter, setFilter] = useState<'all' | 'active' | 'deleted'>('all')
   const [communities, setCommunities] = useState<Record<string, string>>({})
+  const [parks, setParks] = useState<Record<string, string>>({})
 
   useEffect(() => {
     const unsub = onSnapshot(collection(db, 'training_backups'), snap => {
@@ -51,17 +52,27 @@ export function TrainingsBackupTab() {
       })
       setBackups(items)
       setLoading(false)
-    })
+    }, () => setLoading(false))
     // Load community names
     getDocs(collection(db, 'communities')).then(snap => {
       const map: Record<string, string> = {}
       snap.docs.forEach(d => { map[d.id] = (d.data().name as string) ?? d.id })
       setCommunities(map)
-    })
+    }).catch(() => {})
+    getDocs(collection(db, 'parks')).then(snap => {
+      const map: Record<string, string> = {}
+      snap.docs.forEach(d => { map[d.id] = (d.data().name as string) ?? d.id })
+      setParks(map)
+    }).catch(() => {})
     return unsub
   }, [])
 
-  async function handleRestore(backupId: string) {
+  async function handleRestore(b: BackupDoc) {
+    const msg = b.deletedAt
+      ? `Restaurezi antrenamentul "${b.name}"?`
+      : `"${b.name}" apare ca activ. Restaurarea îl recreează din backup doar dacă a dispărut din baza de date; altfel nu schimbă nimic. Continui?`
+    if (!confirm(msg)) return
+    const backupId = b.id
     setRestoring(backupId)
     try {
       const token = await auth.currentUser?.getIdToken()
@@ -70,8 +81,8 @@ export function TrainingsBackupTab() {
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ backupId }),
       })
-      const data = await res.json()
-      if (data.ok) {
+      const data = await res.json().catch(() => ({}))
+      if (res.ok && data.ok) {
         setRestoredIds(prev => new Set(prev).add(backupId))
       } else {
         alert(`Eroare: ${data.reason}`)
@@ -91,8 +102,8 @@ export function TrainingsBackupTab() {
       const res = await fetch('/api/admin/verify-trainings', {
         headers: { Authorization: `Bearer ${token}` },
       })
-      const data = await res.json()
-      if (data.ok) {
+      const data = await res.json().catch(() => ({}))
+      if (res.ok && data.ok) {
         setMismatches(data.mismatches)
       } else {
         alert(`Eroare: ${data.reason}`)
@@ -209,7 +220,7 @@ export function TrainingsBackupTab() {
           const first = items[0]
           const sourceName = first.sourceType === 'community'
             ? communities[first.sourceId] ?? first.sourceId
-            : first.sourceId
+            : parks[first.sourceId] ?? first.sourceId
           return (
             <div key={key}>
               <div className="flex items-center gap-2 mb-2 px-1">
@@ -247,7 +258,7 @@ export function TrainingsBackupTab() {
                         )}
                       </div>
                       <button
-                        onClick={() => handleRestore(b.id)}
+                        onClick={() => handleRestore(b)}
                         disabled={restoring === b.id || justRestored}
                         className="flex items-center gap-1.5 h-8 px-3 rounded-xl text-[11px] font-bold border transition-colors disabled:opacity-40 flex-shrink-0 border-brand-green/30 text-brand-green hover:bg-brand-green/10"
                       >

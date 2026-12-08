@@ -39,14 +39,17 @@ export function ProgramsTab() {
     if (!confirm(`Delete program "${name}"?`)) return
     setDeletingId(id)
     try { await deleteDoc(doc(db, 'training_programs', id)) }
+    catch { alert('Nu am putut șterge programul.') }
     finally { setDeletingId(null) }
   }
 
   async function togglePublished(program: FirestoreTrainingProgram) {
-    await updateDoc(doc(db, 'training_programs', program.id), {
-      published: !program.published,
-      updatedAt: serverTimestamp(),
-    })
+    try {
+      await updateDoc(doc(db, 'training_programs', program.id), {
+        published: !program.published,
+        updatedAt: serverTimestamp(),
+      })
+    } catch { alert('Nu am putut schimba starea programului.') }
   }
 
   return (
@@ -86,15 +89,16 @@ export function ProgramsTab() {
 
       <div className="flex flex-col gap-2">
         {programs.map(p => {
-          const totalDays = p.weeks.reduce((sum, w) => sum + w.days.filter(d => !d.restDay).length, 0)
-          const totalExercises = p.weeks.reduce((sum, w) => sum + w.days.reduce((s2, d) => s2 + d.exercises.length, 0), 0)
+          const weeks = p.weeks ?? []
+          const totalDays = weeks.reduce((sum, w) => sum + (w.days ?? []).filter(d => !d.restDay).length, 0)
+          const totalExercises = weeks.reduce((sum, w) => sum + (w.days ?? []).reduce((s2, d) => s2 + (d.exercises?.length ?? 0), 0), 0)
           return (
             <div key={p.id} className="rounded-2xl px-4 py-3 flex items-center gap-3" style={{ backgroundColor: 'var(--app-surface)' }}>
               <span className="text-xl flex-shrink-0">{p.focusEmoji}</span>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-bold text-white truncate">{p.name}</p>
                 <p className="text-[11px] text-white/40">
-                  {p.weeks.length} wk · {totalDays} days · {totalExercises} ex · {LEVEL_LABELS[p.level]}
+                  {weeks.length} wk · {totalDays} days · {totalExercises} ex{LEVEL_LABELS[p.level] ? ` · ${LEVEL_LABELS[p.level]}` : ''}
                 </p>
               </div>
               {/* Published badge */}

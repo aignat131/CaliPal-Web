@@ -7,6 +7,7 @@ import {
 } from 'firebase/firestore'
 import { db } from '@/lib/firebase/firestore'
 import { auth } from '@/lib/firebase/auth'
+import { getDefaultPrefix, getDefaultSuffix } from '@/lib/email/feedbackReplyTemplate'
 import { Plus, Check, X, ChevronRight, Globe, MessageSquare, Send } from 'lucide-react'
 
 interface FeedbackDoc {
@@ -100,9 +101,14 @@ export function FeedbackTab() {
     const unsub = onSnapshot(
       query(collection(db, 'feedback'), orderBy('createdAt', 'desc')),
       snap => {
-        setItems(snap.docs.map(d => ({ id: d.id, ...d.data() }) as FeedbackDoc))
+        // Older / imported docs may lack replies or communities
+        setItems(snap.docs.map(d => {
+          const data = d.data()
+          return { id: d.id, ...data, replies: data.replies ?? [], communities: data.communities ?? [] } as FeedbackDoc
+        }))
         setLoading(false)
-      }
+      },
+      () => setLoading(false),
     )
     return unsub
   }, [])
@@ -118,8 +124,8 @@ export function FeedbackTab() {
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
         body: JSON.stringify({ feedbackId: item.id, replyBody: replyBody.trim(), lang: replyLang }),
       })
-      const data = await res.json()
-      if (!data.ok) throw new Error(data.reason ?? 'failed')
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok || !data.ok) throw new Error(data.reason ?? 'failed')
       setSentFor(item.id)
       setReplying(null)
       setReplyBody('')
@@ -130,13 +136,6 @@ export function FeedbackTab() {
       setSending(false)
     }
   }
-
-  const mkPrefixRO = (name: string, subj: string) =>
-    `Bun\u0103 ${name},\n\n\u00cei mul\u021fumim c\u0103 ai luat leg\u0103tura cu echipa CaliPal! Apreciem feedback-ul t\u0103u \u015fi ne bucur\u0103m s\u0103-\u021bi oferim cel mai bun suport posibil.\n\nReferitor la mesajul t\u0103u \u201e${subj}\u201d, iat\u0103 r\u0103spunsul nostru:`
-  const mkPrefixEN = (name: string, subj: string) =>
-    `Hello ${name},\n\nThank you for reaching out to the CaliPal team! We truly appreciate your feedback and are happy to provide you with the best support possible.\n\nRegarding your message "${subj}", here is our response:`
-  const SUFFIX_RO = 'Dacă mai ai întrebări sau nelămuriri, nu ezita să ne scrii din nou!\n\nRămâi cât mai puternic și continuă să te antrenezi! 💪\n\nCu drag,\nEchipa CaliPal 🌿'
-  const SUFFIX_EN = "If you have any more questions or concerns, don't hesitate to reach out again!\n\nStay as strong as possible and keep training! 💪\n\nWith love,\nThe CaliPal Team 🌿"
 
   const filtered = filterCat === 'all' ? items : items.filter(i => i.category === filterCat)
 
@@ -298,7 +297,7 @@ export function FeedbackTab() {
                       <div className="rounded-xl p-3 border border-white/8" style={{ backgroundColor: 'var(--app-bg)' }}>
                         <p className="text-[10px] font-bold text-white/25 uppercase tracking-wider mb-1">Prefix automat</p>
                         <p className="text-[11px] text-white/40 leading-relaxed whitespace-pre-wrap">
-                          {replyLang === 'RO' ? mkPrefixRO(item.senderName, item.subject) : mkPrefixEN(item.senderName, item.subject)}
+                          {getDefaultPrefix(replyLang, item.senderName, item.subject)}
                         </p>
                       </div>
 
@@ -314,7 +313,7 @@ export function FeedbackTab() {
                       <div className="rounded-xl p-3 border border-white/8" style={{ backgroundColor: 'var(--app-bg)' }}>
                         <p className="text-[10px] font-bold text-white/25 uppercase tracking-wider mb-1">Sufix automat</p>
                         <p className="text-[11px] text-white/40 leading-relaxed whitespace-pre-wrap">
-                          {replyLang === 'RO' ? SUFFIX_RO : SUFFIX_EN}
+                          {getDefaultSuffix(replyLang)}
                         </p>
                       </div>
 

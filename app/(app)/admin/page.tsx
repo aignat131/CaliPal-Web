@@ -3,13 +3,11 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/lib/hooks/useAuth'
-import { ArrowLeft, MapPin, Trophy, Users, BadgeCheck, Dumbbell, MessageSquare, Shield, BookOpen, Medal, Quote } from 'lucide-react'
+import { ArrowLeft, MapPin, Users, Dumbbell, MessageSquare, Shield, BookOpen, Medal, Quote } from 'lucide-react'
 
 import { ParksTab } from './_components/ParksTab'
-import { ChallengesTab } from './_components/ChallengesTab'
 import { CommunitiesTab } from './_components/CommunitiesTab'
 import { ParkCommunityRequestsTab } from './_components/ParkCommunityRequestsTab'
-import { VerificationsTab } from './_components/VerificationsTab'
 import { ExercisesTab } from './_components/ExercisesTab'
 import { FeedbackTab } from './_components/FeedbackTab'
 import { TrainingsBackupTab } from './_components/TrainingsBackupTab'
@@ -17,7 +15,7 @@ import { ProgramsTab } from './_components/ProgramsTab'
 import { PRExercisesTab } from './_components/PRExercisesTab'
 import { QuotesTab } from './_components/QuotesTab'
 
-type AdminTab = 'parks' | 'challenges' | 'communities' | 'park_requests' | 'verifications' | 'exercises' | 'feedback' | 'trainings' | 'programs' | 'pr_exercises' | 'quotes'
+type AdminTab = 'parks' | 'communities' | 'park_requests' | 'exercises' | 'feedback' | 'trainings' | 'programs' | 'pr_exercises' | 'quotes'
 
 export default function AdminPage() {
   const { user, isSuperAdmin } = useAuth()
@@ -51,15 +49,13 @@ export default function AdminPage() {
         <div className="flex flex-wrap gap-1 border-b border-white/10 mb-5 pb-1">
           {([
             ['parks', 'Parcuri', <MapPin key="p" size={12} />],
-            ['challenges', 'Provocări', <Trophy key="c" size={12} />],
             ['communities', 'Comunități', <Users key="u" size={12} />],
-            ['park_requests', 'Cereri Parc', <MapPin key="pr" size={12} />],
-            ['verifications', 'Verificări', <BadgeCheck key="v" size={12} />],
+            ['park_requests', 'Cereri comunități', <MapPin key="pr" size={12} />],
             ['exercises', 'Exerciții', <Dumbbell key="ex" size={12} />],
             ['feedback', 'Feedback', <MessageSquare key="fb" size={12} />],
             ['trainings', 'Antrenamente', <Shield key="tr" size={12} />],
             ['programs', 'Programe', <BookOpen key="pg" size={12} />],
-            ['pr_exercises', 'Exerciții PR', <Medal key="pr" size={12} />],
+            ['pr_exercises', 'Exerciții PR', <Medal key="prx" size={12} />],
             ['quotes', 'Citate', <Quote key="q" size={12} />],
           ] as [AdminTab, string, React.ReactNode][]).map(([t, label, icon]) => (
             <button key={t} onClick={() => setTab(t)}
@@ -72,10 +68,8 @@ export default function AdminPage() {
         </div>
 
         {tab === 'parks' && <ParksTab />}
-        {tab === 'challenges' && <ChallengesTab />}
         {tab === 'communities' && <CommunitiesTab />}
         {tab === 'park_requests' && <ParkCommunityRequestsTab />}
-        {tab === 'verifications' && <VerificationsTab />}
         {tab === 'exercises' && <ExercisesTab />}
         {tab === 'feedback' && <FeedbackTab />}
         {tab === 'trainings' && <TrainingsBackupTab />}

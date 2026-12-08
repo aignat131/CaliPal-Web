@@ -355,44 +355,6 @@ export interface StretchSession {
   savedAt: number
 }
 
-// ── Challenge ─────────────────────────────────────────────────────────────────
-
-export interface WeeklyChallenge {
-  id: string
-  title: string
-  description: string
-  exerciseName: string
-  targetReps: number
-  endsAt: Timestamp | null
-}
-
-export interface UserChallengeProgress {
-  challengeId: string
-  currentReps: number
-  completed: boolean
-  completedAt: Timestamp | null
-}
-
-// ── Community Challenges ──────────────────────────────────────────────────────
-
-export interface CommunityChallenge {
-  id: string
-  title: string
-  exerciseName: string
-  targetReps: number
-  communityId: string
-  createdAt: Timestamp | null
-  endsAt: Timestamp | null
-}
-
-export interface UserCommunityChallengeProgress {
-  challengeId: string
-  communityId: string
-  currentReps: number
-  completed: boolean
-  completedAt: Timestamp | null
-}
-
 // ── Skills ────────────────────────────────────────────────────────────────────
 
 // Assessment / basic strength (matches Android BasicStrengthResult)

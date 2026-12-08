@@ -5,18 +5,18 @@ import Link from 'next/link'
 import Image from 'next/image'
 import {
   collection, query, orderBy, limit, onSnapshot,
-  addDoc, doc, updateDoc, increment, serverTimestamp, getDoc, getDocs, deleteDoc, setDoc, runTransaction, Timestamp,
+  addDoc, doc, updateDoc, increment, serverTimestamp, deleteDoc, runTransaction, Timestamp,
 } from 'firebase/firestore'
 import { db } from '@/lib/firebase/firestore'
 import { useAuth } from '@/lib/hooks/useAuth'
-import type { WorkoutDoc, WorkoutExercise, WorkoutSet, WorkoutCircuit, WeeklyChallenge, UserChallengeProgress, CommunityChallenge, GripType, RepSession, UnifiedRepSession, ProgramRef } from '@/types'
+import type { WorkoutDoc, WorkoutExercise, WorkoutSet, WorkoutCircuit, GripType, RepSession, UnifiedRepSession, ProgramRef } from '@/types'
 import { useProgramEnrollment } from '@/lib/hooks/useProgramEnrollment'
 import { afterWorkoutSaved } from '@/lib/gamification/afterWorkout'
 import { useMyProfile } from '@/lib/hooks/useMyProfile'
 import { useT } from '@/lib/context/LanguageContext'
 import { useWorkout } from '@/lib/context/WorkoutContext'
 import { DEFAULT_EXERCISE_CATALOGUE, getCategory, type CatalogueEntry } from '@/lib/data/exercise-catalogue'
-import { localDate, totalRepsInWorkout, formatDuration, getExerciseType, norm, competitiveRepsByExercise, type LoadTrainingPayload } from './_helpers'
+import { localDate, totalRepsInWorkout, formatDuration, getExerciseType, norm, type LoadTrainingPayload } from './_helpers'
 import type { ExerciseType } from '@/lib/ml/form-coach'
 import RepCounterModal, { REP_SESSION_KEY } from '@/components/workout/RepCounterModal'
 import UnifiedRepCounterModal, { UNIFIED_SESSION_KEY } from '@/components/workout/UnifiedRepCounterModal'
@@ -104,8 +104,6 @@ export default function WorkoutPage() {
 
   const [history, setHistory] = useState<WorkoutDoc[]>([])
   const [historyLoading, setHistoryLoading] = useState(true)
-  const [challenge, setChallenge] = useState<WeeklyChallenge | null>(null)
-  const [challengeProgress, setChallengeProgress] = useState<UserChallengeProgress | null>(null)
   const [showAuthPrompt, setShowAuthPrompt] = useState(false)
   const [programRefState, setProgramRefState] = useState<ProgramRef | null>(null)
   const { markDayComplete } = useProgramEnrollment()
@@ -258,26 +256,6 @@ export default function WorkoutPage() {
       setHistoryLoading(false)
     })
     return unsub
-  }, [user])
-
-  useEffect(() => {
-    if (!user) return
-    let unsubProgress: (() => void) | null = null
-    const unsub = onSnapshot(
-      query(collection(db, 'weekly_challenges'), orderBy('endsAt', 'desc'), limit(1)),
-      snap => {
-        if (unsubProgress) { unsubProgress(); unsubProgress = null }
-        if (snap.docs.length > 0) {
-          const c = { id: snap.docs[0].id, ...snap.docs[0].data() } as WeeklyChallenge
-          setChallenge(c)
-          unsubProgress = onSnapshot(
-            doc(db, 'users', user.uid, 'challenge_progress', c.id),
-            ps => { setChallengeProgress(ps.exists() ? ps.data() as UserChallengeProgress : null) }
-          )
-        }
-      }
-    )
-    return () => { unsub(); if (unsubProgress) unsubProgress() }
   }, [user])
 
   // ── Exercise mutations ──────────────────────────────────────────────────────
@@ -584,7 +562,7 @@ export default function WorkoutPage() {
     const finalSeconds = meta?.seconds ?? capturedSeconds
     const finalNote = description
     const today = localDate(new Date())
-    // Workouts logged for a past day only go into history: no streak, leaderboard or challenge progress
+    // Workouts logged for a past day only go into history: they never touch the streak
     const isBackdated = !!meta && meta.date !== today
     let backdatedAt: Date | null = null
     if (isBackdated) {
@@ -649,11 +627,9 @@ export default function WorkoutPage() {
 
       const userRef = doc(db, 'users', user.uid)
       const yesterday = localDate(new Date(Date.now() - 86400000))
-      let joinedCommunityIds: string[] = []
       await runTransaction(db, async tx => {
         const userSnap = await tx.get(userRef)
         const userData = userSnap.data()
-        joinedCommunityIds = userData?.joinedCommunityIds ?? []
         const lastWorkoutDate: string | undefined = userData?.lastWorkoutDate
         const currentStreak = userData?.currentStreak ?? 0
         if (isBackdated) {
@@ -666,48 +642,6 @@ export default function WorkoutPage() {
 
       // Friend challenges (fire-and-forget; never blocks the save flow)
       afterWorkoutSaved(user.uid, workoutRef.id)
-
-      // Reps that count outside the user's own history (no dictated sets, no past days)
-      const competitiveReps = isBackdated ? {} : competitiveRepsByExercise(finalExercises)
-
-      if (challenge) {
-        const repsForChallenge = competitiveReps[challenge.exerciseName] ?? 0
-        if (repsForChallenge > 0) {
-          const progressRef = doc(db, 'users', user.uid, 'challenge_progress', challenge.id)
-          const current = challengeProgress?.currentReps ?? 0
-          const newReps = current + repsForChallenge
-          const completed = newReps >= challenge.targetReps
-          const wasCompleted = challengeProgress?.completed ?? false
-          await setDoc(progressRef, {
-            challengeId: challenge.id,
-            currentReps: newReps,
-            completed,
-            completedAt: completed && !wasCompleted ? serverTimestamp() : (challengeProgress?.completedAt ?? null),
-          })
-        }
-      }
-
-      try {
-        const exerciseReps = competitiveReps
-        if (Object.values(exerciseReps).some(r => r > 0)) await Promise.all(joinedCommunityIds.map(async cid => {
-          const cSnap = await getDocs(collection(db, 'communities', cid, 'challenges'))
-          await Promise.all(cSnap.docs.map(async cd => {
-            const ch = { id: cd.id, ...cd.data() } as CommunityChallenge
-            const repsForEx = exerciseReps[ch.exerciseName] ?? 0
-            if (repsForEx === 0) return
-            const progressRef = doc(db, 'users', user.uid, 'community_challenge_progress', ch.id)
-            const ps = await getDoc(progressRef)
-            const current = ps.exists() ? (ps.data().currentReps ?? 0) : 0
-            const newReps = current + repsForEx
-            const completed = newReps >= ch.targetReps
-            await setDoc(progressRef, {
-              challengeId: ch.id, communityId: cid, currentReps: newReps, completed,
-              completedAt: completed && !ps.data()?.completed ? serverTimestamp() : (ps.exists() ? ps.data().completedAt ?? null : null),
-            })
-          }))
-        }))
-      } catch { /* non-critical */ }
-
     } catch (e) {
       console.error(e)
     }

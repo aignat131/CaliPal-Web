@@ -162,10 +162,12 @@ export default function CreateCommunityPage() {
         address: reqAddress.trim(),
         city: reqCity.trim() || detectedCity,
         description: reqDesc.trim(),
+        // No map pick here: the admin sets the location when approving
         latitude: 0,
         longitude: 0,
         requestedByUid: user.uid,
-        status: 'NEW',
+        requestedByName: myName || user.displayName || '',
+        status: 'PENDING',
         createdAt: serverTimestamp(),
       })
       setReqSent(true)

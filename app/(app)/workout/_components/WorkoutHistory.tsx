@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
 import { Flame, Trash2, X } from 'lucide-react'
 import type { WorkoutDoc, WorkoutExercise } from '@/types'
 import { useT } from '@/lib/context/LanguageContext'

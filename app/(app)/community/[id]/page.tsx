@@ -143,7 +143,25 @@ export default function CommunityDetailPage() {
       doc(db, 'communities', id),
       snap => {
         if (snap.exists()) setCommunity({ id: snap.id, ...snap.data() } as CommunityDoc)
-        else setCommunity(null)
+        else {
+          setCommunity(null)
+          // Deleted community still in my profile (older admin deletes left it
+          // behind): drop it, or the Community tab keeps redirecting here
+          const me = auth.currentUser
+          if (me && !snap.metadata.fromCache) {
+            getDoc(doc(db, 'users', me.uid)).then(u => {
+              const data = u.data()
+              if (!data) return
+              const inList = (data.joinedCommunityIds as string[] | undefined)?.includes(id)
+              const isFav = data.favoriteCommunityId === id
+              if (!inList && !isFav) return
+              return updateDoc(doc(db, 'users', me.uid), {
+                ...(inList && { joinedCommunityIds: arrayRemove(id) }),
+                ...(isFav && { favoriteCommunityId: '' }),
+              })
+            }).catch(() => { /* best-effort */ })
+          }
+        }
         setLoading(false)
       },
       () => setLoading(false)

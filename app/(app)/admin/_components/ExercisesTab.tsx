@@ -43,13 +43,15 @@ export function ExercisesTab() {
           })
         )
       )
-    } finally { setSeeding(false) }
+    } catch { alert('Nu am putut popula catalogul.') }
+    finally { setSeeding(false) }
   }
 
   async function deleteExercise(id: string, name: string) {
     if (!confirm(`Ștergi exercițiul "${name}"?`)) return
     setDeletingId(id)
     try { await deleteDoc(doc(db, 'exercise_catalogue', id)) }
+    catch { alert('Nu am putut șterge exercițiul.') }
     finally { setDeletingId(null) }
   }
 
@@ -173,7 +175,8 @@ function ExerciseForm({
         await addDoc(collection(db, 'exercise_catalogue'), { ...data, createdAt: serverTimestamp() })
       }
       onClose()
-    } finally { setSaving(false) }
+    } catch { alert('Nu am putut salva exercițiul.') }
+    finally { setSaving(false) }
   }
 
   return (
