@@ -14,6 +14,7 @@ import { uploadCommunityPhoto } from '@/lib/firebase/storage'
 import { useAuth } from '@/lib/hooks/useAuth'
 import { useMyProfile } from '@/lib/hooks/useMyProfile'
 import { useT } from '@/lib/context/LanguageContext'
+import { useToast } from '@/lib/context/ToastContext'
 import type { ParkDoc } from '@/types'
 import { ArrowLeft, Camera, Search, MapPin, Map, HelpCircle, Check, X, Loader } from 'lucide-react'
 
@@ -54,6 +55,9 @@ export default function CreateCommunityPage() {
   const { displayName: myName, photoUrl: myPhoto } = useMyProfile()
   const router = useRouter()
   const t = useT()
+  const { showToast } = useToast()
+  /** Set once the community is created, so a retry finishes that one */
+  const createdIdRef = useRef<string | null>(null)
 
   // Form fields
   const [name, setName] = useState('')
@@ -200,42 +204,56 @@ export default function CreateCommunityPage() {
             ? `${selectedPark.name}, ${cityName}` : selectedPark.name)
         : cityName
 
-      const communityRef = await addDoc(collection(db, 'communities'), {
-        name: name.trim(),
-        description: description.trim(),
-        location,
-        city: cityName,
-        latitude: lat,
-        longitude: lng,
-        creatorId: user.uid,
-        creatorName: memberName,
-        memberCount: 1,
-        isPublic: true,
-        imageUrl: '',
-        createdAt: serverTimestamp(),
-      })
-
-      // Upload photo if selected
-      let imageUrl = ''
-      if (pendingFile) {
-        imageUrl = await uploadCommunityPhoto(communityRef.id, pendingFile)
-        await updateDoc(communityRef, { imageUrl })
+      // A retry after a failed step continues with the same community instead of making another
+      let communityId = createdIdRef.current
+      if (!communityId) {
+        const communityRef = await addDoc(collection(db, 'communities'), {
+          name: name.trim(),
+          description: description.trim(),
+          location,
+          city: cityName,
+          latitude: lat,
+          longitude: lng,
+          creatorId: user.uid,
+          creatorName: memberName,
+          memberCount: 1,
+          isPublic: true,
+          imageUrl: '',
+          createdAt: serverTimestamp(),
+        })
+        communityId = communityRef.id
+        createdIdRef.current = communityId
       }
-      // Add creator as ADMIN member
-      await setDoc(doc(db, 'communities', communityRef.id, 'members', user.uid), {
-        userId: user.uid,
-        displayName: memberName,
-        role: 'ADMIN',
-        level: 1,
-        points: 0,
-        photoUrl: memberPhoto,
-        joinedAt: serverTimestamp(),
-      })
+
+      // Creator becomes ADMIN first: uploading the photo needs that role
+      const memberRef = doc(db, 'communities', communityId, 'members', user.uid)
+      if (!(await getDoc(memberRef)).exists()) {
+        await setDoc(memberRef, {
+          userId: user.uid,
+          displayName: memberName,
+          role: 'ADMIN',
+          level: 1,
+          points: 0,
+          photoUrl: memberPhoto,
+          joinedAt: serverTimestamp(),
+        })
+      }
       // Update user's joinedCommunityIds
       await updateDoc(doc(db, 'users', user.uid), {
-        joinedCommunityIds: arrayUnion(communityRef.id),
+        joinedCommunityIds: arrayUnion(communityId),
       })
-      router.replace(`/community/${communityRef.id}`)
+
+      // The community exists at this point: a failed photo must not look like a failed creation
+      if (pendingFile) {
+        try {
+          const imageUrl = await uploadCommunityPhoto(communityId, pendingFile)
+          await updateDoc(doc(db, 'communities', communityId), { imageUrl })
+        } catch (err) {
+          console.error('community photo upload failed', err)
+          showToast(t('create.photo_failed'), 'error')
+        }
+      }
+      router.replace(`/community/${communityId}`)
     } catch {
       setError(t('auth.error_generic'))
     } finally {

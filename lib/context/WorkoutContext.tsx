@@ -2,6 +2,7 @@
 'workout context to manage workout state across the app'
 import { createContext, useContext, useRef, useState, useEffect, useCallback, type ReactNode } from 'react'
 import type { WorkoutExercise, CircuitRound } from '@/types'
+import { removeExerciseFrom } from '@/lib/workout/removeExercise'
 
 const STORAGE_KEY = 'calipal_workout_started_at'
 const CIRCUITS_STORAGE_KEY = 'calipal_workout_circuits'
@@ -46,13 +47,13 @@ interface WorkoutContextValue {
   setExercises: (exs: WorkoutExercise[]) => void
   setNote: (note: string) => void
   toggleDoneKey: (ei: number, si: number) => void
+  removeExerciseAt: (idx: number) => () => void
   // Circuits
   circuits: ActiveCircuit[]
   addCircuit: (exerciseIndices: number[], targetRounds: number) => void
   removeCircuit: (circuitId: string) => void
   startCircuitRound: (circuitId: string) => void
   completeCircuitRound: (circuitId: string) => void
-  updateCircuitIndicesOnRemove: (removedIndex: number) => void
   // Timed sets
   activeTimedSet: ActiveTimedSet | null
   startTimedSet: (exerciseIndex: number, setIndex: number, targetDurationSeconds: number) => void
@@ -337,17 +338,20 @@ export function WorkoutProvider({ children }: { children: ReactNode }) {
     }))
   }, [])
 
-  const updateCircuitIndicesOnRemove = useCallback((removedIndex: number) => {
-    setCircuits(prev => prev
-      .map(c => ({
-        ...c,
-        exerciseIndices: c.exerciseIndices
-          .filter(i => i !== removedIndex)
-          .map(i => i > removedIndex ? i - 1 : i),
-      }))
-      .filter(c => c.exerciseIndices.length >= 2)
-    )
-  }, [])
+  /** Remove an exercise, keeping ticks and circuits on the right ones. Returns an undo. */
+  const removeExerciseAt = useCallback((idx: number) => {
+    const before = { exercises, doneKeys, circuits, activeTimedSet }
+    const next = removeExerciseFrom(before, idx)
+    const apply = (s: typeof before) => {
+      setExercises(s.exercises)
+      setDoneKeys(s.doneKeys)
+      localStorage.setItem(DONE_KEYS_STORAGE_KEY, JSON.stringify([...s.doneKeys]))
+      setCircuits(s.circuits)
+      setActiveTimedSet(s.activeTimedSet)
+    }
+    apply(next)
+    return () => apply(before)
+  }, [exercises, doneKeys, circuits, activeTimedSet, setExercises])
 
   // ── Timed set methods ─────────────────────────────────────────────────────
 
@@ -368,8 +372,8 @@ export function WorkoutProvider({ children }: { children: ReactNode }) {
     <WorkoutContext.Provider value={{
       isActive, isPaused, seconds, startedAt, exercises, note, doneKeys,
       startWorkout, stopWorkout, pauseWorkout, resumeWorkout,
-      setExercises, setNote, toggleDoneKey,
-      circuits, addCircuit, removeCircuit, startCircuitRound, completeCircuitRound, updateCircuitIndicesOnRemove,
+      setExercises, setNote, toggleDoneKey, removeExerciseAt,
+      circuits, addCircuit, removeCircuit, startCircuitRound, completeCircuitRound,
       activeTimedSet, startTimedSet, clearTimedSet,
     }}>
       {children}

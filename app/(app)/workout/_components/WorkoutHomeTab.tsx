@@ -46,6 +46,7 @@ export function WorkoutHomeTab({
   tab,
   onTabChange,
   history,
+  waitingIds,
   historyLoading,
   profile,
   onStartWorkout,
@@ -65,6 +66,8 @@ export function WorkoutHomeTab({
   tab: number
   onTabChange: (t: number) => void
   history: WorkoutDoc[]
+  /** Workouts saved on the phone, not sent yet */
+  waitingIds: string[]
   historyLoading: boolean
   profile: UserDoc | null
   onStartWorkout: () => void
@@ -180,6 +183,7 @@ export function WorkoutHomeTab({
       {tab === 2 && (
         <WorkoutHistory
           history={history}
+          waitingIds={waitingIds}
           loading={historyLoading}
           onDelete={onDeleteWorkout}
         />

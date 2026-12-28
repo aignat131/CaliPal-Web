@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Flame, Trash2, X } from 'lucide-react'
+import { CloudUpload, Flame, Trash2, X } from 'lucide-react'
 import type { WorkoutDoc, WorkoutExercise } from '@/types'
 import { useT } from '@/lib/context/LanguageContext'
 import { formatDate, formatDuration, exerciseOneLiner, circuitSummaryLine, formatCircuitRounds, circuitAverage, circuitTotal } from '../_helpers'
@@ -36,8 +36,9 @@ function computeDurationPRs(history: WorkoutDoc[]): Record<string, number> {
   return prs
 }
 
-export function WorkoutHistory({ history, loading, onDelete }: {
+export function WorkoutHistory({ history, waitingIds, loading, onDelete }: {
   history: WorkoutDoc[]
+  waitingIds: string[]
   loading: boolean
   onDelete: (id: string) => Promise<void>
 }) {
@@ -142,6 +143,11 @@ export function WorkoutHistory({ history, loading, onDelete }: {
                   ))}
                 </div>
               )}
+              {waitingIds.includes(w.id) && (
+                <p className="flex items-center gap-1.5 text-xs text-amber-400 mt-1.5">
+                  <CloudUpload size={13} /> {t('workout.sync_waiting_short')}
+                </p>
+              )}
               {w.note ? <p className="text-xs text-white/40 mt-1.5 italic">&ldquo;{w.note}&rdquo;</p> : null}
             </div>
           )
@@ -155,7 +161,7 @@ export function WorkoutHistory({ history, loading, onDelete }: {
           onClick={() => setSelectedWorkout(null)}
         >
           <div
-            className="w-full max-w-lg rounded-t-3xl p-5 pb-8"
+            className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-t-3xl p-5 pb-8"
             style={{ backgroundColor: 'var(--app-bg)' }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -176,6 +182,11 @@ export function WorkoutHistory({ history, loading, onDelete }: {
               <p className="text-[15px] text-white/90 leading-snug mb-3 whitespace-pre-line font-medium">
                 &ldquo;{selectedWorkout.note}&rdquo;
               </p>
+            )}
+
+            {selectedWorkout.photoUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={selectedWorkout.photoUrl} alt="" className="w-full object-cover max-h-72 rounded-2xl mb-3" />
             )}
 
             <div className="rounded-xl border border-white/10 bg-white/4 p-3 mb-3">

@@ -11,6 +11,7 @@ import {
 } from 'firebase/firestore'
 import { db } from '@/lib/firebase/firestore'
 import { useAuth } from '@/lib/hooks/useAuth'
+import { isUnfinishedByFounder } from '@/lib/community/join'
 import { useMyProfile } from '@/lib/hooks/useMyProfile'
 import { usePushNotifications } from '@/lib/hooks/usePushNotifications'
 import { shouldAskCommunityNotif, markCommunityNotifAsked } from '@/lib/notifications/communityPrompt'
@@ -87,17 +88,18 @@ export default function CommunityPage() {
     setCommunities(prev => prev.map(c => c.id === community.id ? { ...c, memberCount: c.memberCount + 1 } : c))
     setPreviewCommunity(null)
     try {
+      const finishSetup = await isUnfinishedByFounder(community.id, community.creatorId, user.uid)
       const batch = writeBatch(db)
       batch.set(doc(db, 'communities', community.id, 'members', user.uid), {
         userId: user.uid,
         displayName: myName || user.displayName || '',
-        role: 'MEMBER',
+        role: finishSetup ? 'ADMIN' : 'MEMBER',
         level: 1,
         points: 0,
         photoUrl: myPhoto || user.photoURL || null,
         joinedAt: serverTimestamp(),
       })
-      batch.update(doc(db, 'communities', community.id), { memberCount: increment(1) })
+      if (!finishSetup) batch.update(doc(db, 'communities', community.id), { memberCount: increment(1) })
       batch.update(doc(db, 'users', user.uid), {
         joinedCommunityIds: arrayUnion(community.id),
       })

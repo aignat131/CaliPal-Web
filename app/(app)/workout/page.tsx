@@ -1,19 +1,20 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import {
   collection, query, orderBy, limit, onSnapshot,
-  addDoc, doc, updateDoc, increment, serverTimestamp, deleteDoc, runTransaction, Timestamp,
+  doc, updateDoc, deleteDoc,
 } from 'firebase/firestore'
 import { db } from '@/lib/firebase/firestore'
 import { useAuth } from '@/lib/hooks/useAuth'
 import type { WorkoutDoc, WorkoutExercise, WorkoutSet, WorkoutCircuit, GripType, RepSession, UnifiedRepSession, ProgramRef } from '@/types'
-import { useProgramEnrollment } from '@/lib/hooks/useProgramEnrollment'
-import { afterWorkoutSaved } from '@/lib/gamification/afterWorkout'
+import { addToOutbox, removeFromOutbox } from '@/lib/workout/outbox'
+import { useWorkoutOutbox } from '@/lib/hooks/useWorkoutOutbox'
 import { useMyProfile } from '@/lib/hooks/useMyProfile'
 import { useT } from '@/lib/context/LanguageContext'
+import { useToast } from '@/lib/context/ToastContext'
 import { useWorkout } from '@/lib/context/WorkoutContext'
 import { DEFAULT_EXERCISE_CATALOGUE, getCategory, type CatalogueEntry } from '@/lib/data/exercise-catalogue'
 import { localDate, totalRepsInWorkout, formatDuration, getExerciseType, norm, type LoadTrainingPayload } from './_helpers'
@@ -53,6 +54,7 @@ interface PendingWorkoutData {
   circuits: WorkoutCircuit[]
   startedAt: number
   savedAt: number
+  note?: string
 }
 
 export default function WorkoutPage() {
@@ -64,12 +66,14 @@ export default function WorkoutPage() {
   const {
     isActive, isPaused, seconds, startedAt, exercises, note, doneKeys,
     startWorkout: ctxStart, stopWorkout: ctxStop, pauseWorkout, resumeWorkout,
-    setExercises, setNote, toggleDoneKey,
-    circuits, addCircuit, removeCircuit, startCircuitRound, completeCircuitRound, updateCircuitIndicesOnRemove,
+    setExercises, setNote, toggleDoneKey, removeExerciseAt,
+    circuits, addCircuit, removeCircuit, startCircuitRound, completeCircuitRound,
     activeTimedSet, startTimedSet, clearTimedSet,
   } = useWorkout()
 
   const [screen, setScreen] = useState<Screen>('home')
+  /** Last removed exercise, for a few seconds */
+  const [undoRemove, setUndoRemove] = useState<{ name: string; restore: () => void } | null>(null)
   const [showResumePrompt, setShowResumePrompt] = useState(false)
   const [catalogue, setCatalogue] = useState<CatalogueEntry[]>(DEFAULT_EXERCISE_CATALOGUE)
 
@@ -77,6 +81,8 @@ export default function WorkoutPage() {
   const [workoutStartedAt, setWorkoutStartedAt] = useState<number | null>(null)
   const [capturedExercises, setCapturedExercises] = useState<WorkoutExercise[]>([])
   const [capturedSeconds, setCapturedSeconds] = useState(0)
+  /** Note typed during the workout, prefilled on the details screen */
+  const [capturedNote, setCapturedNote] = useState('')
   const [summaryPhotoFile, setSummaryPhotoFile] = useState<File | null>(null)
   const [autoOpenShare, setAutoOpenShare] = useState(false)
   const [capturedCircuits, setCapturedCircuits] = useState<WorkoutCircuit[]>([])
@@ -106,7 +112,8 @@ export default function WorkoutPage() {
   const [historyLoading, setHistoryLoading] = useState(true)
   const [showAuthPrompt, setShowAuthPrompt] = useState(false)
   const [programRefState, setProgramRefState] = useState<ProgramRef | null>(null)
-  const { markDayComplete } = useProgramEnrollment()
+  const { showToast } = useToast()
+  const { waiting, sending } = useWorkoutOutbox(user?.uid)
 
   // Crash recovery — rep counter session
   const [recoveredSession, setRecoveredSession] = useState<RepSession | null>(null)
@@ -260,6 +267,21 @@ export default function WorkoutPage() {
 
   // ── Exercise mutations ──────────────────────────────────────────────────────
 
+  useEffect(() => {
+    if (!undoRemove) return
+    const timer = setTimeout(() => setUndoRemove(null), 6000)
+    return () => clearTimeout(timer)
+  }, [undoRemove])
+
+  // Undo puts back the whole list, so it's only offered until the next change
+  const workoutState = JSON.stringify([exercises, [...doneKeys], circuits, activeTimedSet])
+  const afterRemove = useRef<{ undo: typeof undoRemove; state: string } | null>(null)
+  useEffect(() => {
+    if (!undoRemove) return
+    if (afterRemove.current?.undo !== undoRemove) afterRemove.current = { undo: undoRemove, state: workoutState }
+    else if (afterRemove.current.state !== workoutState) setUndoRemove(null)
+  }, [undoRemove, workoutState])
+
   function replaceExerciseSets(ei: number, sets: WorkoutSet[], grip?: GripType) {
     setExercises(exercises.map((ex, i) =>
       i === ei ? { ...ex, sets, ...(grip !== undefined && { grip }) } : ex
@@ -276,8 +298,7 @@ export default function WorkoutPage() {
   }
 
   function removeExercise(idx: number) {
-    setExercises(exercises.filter((_, i) => i !== idx))
-    updateCircuitIndicesOnRemove(idx)
+    setUndoRemove({ name: exercises[idx].name, restore: removeExerciseAt(idx) })
   }
 
   async function toggleFavorite(name: string) {
@@ -516,13 +537,14 @@ export default function WorkoutPage() {
     const capturedStartedAt = startedAt ?? Date.now() - seconds * 1000
     setCapturedExercises(snap)
     setCapturedSeconds(seconds)
+    setCapturedNote(note)
     setCapturedCircuits(capturedCircuitsData)
     setWorkoutStartedAt(capturedStartedAt)
     // Persist pending data before clearing workout context so it survives app exit
     try {
       const pending: PendingWorkoutData = {
         exercises: snap, seconds, circuits: capturedCircuitsData,
-        startedAt: capturedStartedAt, savedAt: Date.now(),
+        startedAt: capturedStartedAt, savedAt: Date.now(), note,
       }
       localStorage.setItem(PENDING_WORKOUT_KEY, JSON.stringify(pending))
     } catch { /* quota exceeded — proceed anyway */ }
@@ -552,6 +574,10 @@ export default function WorkoutPage() {
   async function saveWorkout(photoFile: File | null, description: string, meta?: WorkoutMeta) {
     if (!user) {
       // Guest user — prompt to create account; pending data is already in localStorage
+      try {
+        const pending = JSON.parse(localStorage.getItem(PENDING_WORKOUT_KEY) ?? 'null')
+        if (pending) localStorage.setItem(PENDING_WORKOUT_KEY, JSON.stringify({ ...pending, note: description }))
+      } catch { /* keep what was stored */ }
       sessionStorage.setItem(AUTH_REDIRECT_KEY, '/workout')
       setShowAuthPrompt(true)
       return
@@ -571,10 +597,15 @@ export default function WorkoutPage() {
       backdatedAt.setFullYear(y, m - 1, d)
       setWorkoutStartedAt(backdatedAt.getTime() - finalSeconds * 1000)
     }
-    setScreen('summary')
-
     const hasContent = finalExercises.some(ex => ex.sets.some(s => (s.reps ?? 0) > 0 || (s.durationSeconds ?? 0) > 0))
-    if (!hasContent) return
+    if (!hasContent) {
+      localStorage.removeItem(PENDING_WORKOUT_KEY)
+      setCapturedNote('')
+      setAutoOpenShare(false)
+      setScreen('home')
+      showToast(t('workout.nothing_to_save'), 'info')
+      return
+    }
 
     const totalReps = totalRepsInWorkout(finalExercises)
 
@@ -603,54 +634,29 @@ export default function WorkoutPage() {
         rounds: c.rounds,
       }))
 
-    try {
-      const workoutRef = await addDoc(collection(db, 'users', user.uid, 'workouts'), {
-        userId: user.uid,
-        exercises: serializedExercises,
-        ...(serializedCircuits.length > 0 && { circuits: serializedCircuits }),
-        ...(programRefState && { programRef: programRefState }),
-        durationSeconds: finalSeconds,
-        totalReps,
-        note: finalNote.trim(),
-        ...(isBackdated && { backdated: true }),
-        createdAt: backdatedAt ? Timestamp.fromDate(backdatedAt) : serverTimestamp(),
-      })
-
-      // Workout saved successfully — clear pending data
-      localStorage.removeItem(PENDING_WORKOUT_KEY)
-
-      // Mark program day as complete if this workout came from a training program
-      if (programRefState) {
-        markDayComplete(programRefState.programId, programRefState.week, programRefState.day, workoutRef.id).catch(() => {})
-        setProgramRefState(null)
-      }
-
-      const userRef = doc(db, 'users', user.uid)
-      const yesterday = localDate(new Date(Date.now() - 86400000))
-      await runTransaction(db, async tx => {
-        const userSnap = await tx.get(userRef)
-        const userData = userSnap.data()
-        const lastWorkoutDate: string | undefined = userData?.lastWorkoutDate
-        const currentStreak = userData?.currentStreak ?? 0
-        if (isBackdated) {
-          tx.update(userRef, { totalWorkouts: increment(1) })
-          return
-        }
-        const newStreak = lastWorkoutDate === yesterday ? currentStreak + 1 : lastWorkoutDate === today ? currentStreak : 1
-        tx.update(userRef, { totalWorkouts: increment(1), currentStreak: newStreak, lastWorkoutDate: today })
-      })
-
-      // Friend challenges (fire-and-forget; never blocks the save flow)
-      afterWorkoutSaved(user.uid, workoutRef.id)
-    } catch (e) {
-      console.error(e)
-    }
-
-    setLastWorkout({
-      id: '', userId: user.uid, exercises: finalExercises,
+    const data = {
+      exercises: serializedExercises as WorkoutExercise[],
       ...(serializedCircuits.length > 0 && { circuits: serializedCircuits }),
-      durationSeconds: finalSeconds, totalReps, note: finalNote, createdAt: null,
-    })
+      ...(programRefState && { programRef: programRefState }),
+      durationSeconds: finalSeconds,
+      totalReps,
+      note: finalNote.trim(),
+    }
+    // Kept on the phone and sent from there (WorkoutOutboxSender), so no signal
+    // means "later", never "lost"
+    const id = await addToOutbox({
+      uid: user.uid,
+      savedAt: Date.now(),
+      day: today,
+      backdatedAt: backdatedAt?.getTime() ?? null,
+      data,
+    }, photoFile)
+
+    localStorage.removeItem(PENDING_WORKOUT_KEY)
+    setProgramRefState(null)
+    setCapturedNote('')
+    setLastWorkout({ ...data, id, userId: user.uid, createdAt: null })
+    setScreen('summary')
   }
 
   async function saveWorkoutAndShare(photoFile: File | null, description: string, meta?: WorkoutMeta) {
@@ -716,6 +722,7 @@ export default function WorkoutPage() {
         <PostWorkoutDetails
           exercises={capturedExercises}
           seconds={capturedSeconds}
+          initialNote={capturedNote}
           onSave={saveWorkout}
           onShare={saveWorkoutAndShare}
           hasJoinedCommunities={(profile?.joinedCommunityIds ?? []).length > 0}
@@ -725,6 +732,7 @@ export default function WorkoutPage() {
       {screen === 'summary' && lastWorkout && (
         <WorkoutSummaryCard
           workout={lastWorkout}
+          syncState={waiting.some(w => w.id === lastWorkout.id) ? (sending ? 'saving' : 'waiting') : 'saved'}
           onDone={() => { setScreen('home'); setTab(HISTORY_TAB); setAutoOpenShare(false) }}
           userId={user?.uid ?? ''}
           userDisplayName={profile?.displayName ?? user?.displayName ?? ''}
@@ -751,6 +759,8 @@ export default function WorkoutPage() {
           onReplaceExerciseSets={replaceExerciseSets}
           onAddExercise={(name, set, grip) => addExercise(name, set, grip)}
           onRemoveExercise={removeExercise}
+          undoRemoveName={undoRemove?.name ?? null}
+          onUndoRemove={() => { undoRemove?.restore(); setUndoRemove(null) }}
           onFinish={() => captureWorkout()}
           onCancel={() => { ctxStop(); setScreen('home') }}
           onPause={pauseWorkout}
@@ -883,12 +893,14 @@ export default function WorkoutPage() {
         <WorkoutHomeTab
           tab={tab}
           onTabChange={setTab}
-          history={history}
-          historyLoading={historyLoading}
+          history={waiting.length > 0 ? [...waiting.filter(w => !history.some(h => h.id === w.id)), ...history] : history}
+          waitingIds={waiting.map(w => w.id)}
+          historyLoading={historyLoading && waiting.length === 0}
           profile={profile}
           onStartWorkout={startWorkout}
           onDeleteWorkout={async (wid) => {
             if (!user) return
+            if (waiting.some(w => w.id === wid)) { await removeFromOutbox(wid); return }
             await deleteDoc(doc(db, 'users', user.uid, 'workouts', wid))
           }}
           onQuickExercise={handleQuickExercise}
@@ -991,6 +1003,7 @@ export default function WorkoutPage() {
                 onClick={() => {
                   setCapturedExercises(recoveredPending.exercises)
                   setCapturedSeconds(recoveredPending.seconds)
+                  setCapturedNote(recoveredPending.note ?? '')
                   setCapturedCircuits(recoveredPending.circuits)
                   setWorkoutStartedAt(recoveredPending.startedAt)
                   setRecoveredPending(null)

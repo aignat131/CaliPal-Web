@@ -5,7 +5,7 @@ import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import {
   collection, query, where, onSnapshot, doc,
-  updateDoc, setDoc, deleteDoc, getDocs, increment, serverTimestamp, limit,
+  updateDoc, setDoc, getDocs, serverTimestamp, limit,
 } from 'firebase/firestore'
 import { db } from '@/lib/firebase/firestore'
 import { useAuth } from '@/lib/hooks/useAuth'
@@ -13,11 +13,14 @@ import { createNotification } from '@/lib/firebase/notifications'
 import type { FriendRequest, FriendEntry } from '@/types'
 import { ArrowLeft, Check, X, UserMinus, Search } from 'lucide-react'
 import { useT } from '@/lib/context/LanguageContext'
+import { useToast } from '@/lib/context/ToastContext'
+import { acceptFriend, removeFriendship } from '@/lib/friends/client'
 
 export default function FriendsPage() {
   const { user } = useAuth()
   const router = useRouter()
   const t = useT()
+  const { showToast } = useToast()
   const [tab, setTab] = useState(0)
   const [requests, setRequests] = useState<FriendRequest[]>([])
   const [friends, setFriends] = useState<FriendEntry[]>([])
@@ -53,29 +56,8 @@ export default function FriendsPage() {
     if (!user) return
     setLoadingUids(s => new Set(s).add(req.fromUid))
     try {
-      await updateDoc(doc(db, 'friend_requests', req.id), { status: 'ACCEPTED' })
-      await setDoc(doc(db, 'users', user.uid, 'friends', req.fromUid), {
-        friendUid: req.fromUid,
-        friendName: req.fromName,
-        friendPhotoUrl: req.fromPhotoUrl ?? '',
-        since: serverTimestamp(),
-      })
-      await setDoc(doc(db, 'users', req.fromUid, 'friends', user.uid), {
-        friendUid: user.uid,
-        friendName: user.displayName ?? '',
-        friendPhotoUrl: user.photoURL ?? '',
-        since: serverTimestamp(),
-      })
-      await updateDoc(doc(db, 'users', user.uid), { friendCount: increment(1) })
-      await updateDoc(doc(db, 'users', req.fromUid), { friendCount: increment(1) })
-      await createNotification(req.fromUid, 'FRIEND_REQUEST_ACCEPTED',
-        'Cerere acceptată! 🎉',
-        `${user.displayName || 'Cineva'} ți-a acceptat cererea de prietenie.`,
-        user.uid,
-        user.uid,
-      )
-    } catch (err) {
-      console.error('acceptRequest failed', err)
+      const res = await acceptFriend(req.fromUid)
+      if (!res.ok) showToast(t('friends.error'), 'error')
     } finally {
       setLoadingUids(s => { const n = new Set(s); n.delete(req.fromUid); return n })
     }
@@ -88,14 +70,8 @@ export default function FriendsPage() {
   async function removeFriend(entry: FriendEntry) {
     if (!user) return
     if (!window.confirm(t('friends.confirm_remove'))) return
-    try {
-      await deleteDoc(doc(db, 'users', user.uid, 'friends', entry.friendUid))
-      await deleteDoc(doc(db, 'users', entry.friendUid, 'friends', user.uid))
-      await updateDoc(doc(db, 'users', user.uid), { friendCount: increment(-1) })
-      await updateDoc(doc(db, 'users', entry.friendUid), { friendCount: increment(-1) })
-    } catch (err) {
-      console.error('removeFriend failed', err)
-    }
+    const res = await removeFriendship(entry.friendUid)
+    if (!res.ok) showToast(t('friends.error'), 'error')
   }
 
   async function searchUser() {

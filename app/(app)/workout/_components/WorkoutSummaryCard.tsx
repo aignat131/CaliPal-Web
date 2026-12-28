@@ -4,19 +4,23 @@ import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { collection, doc, addDoc, getDoc, serverTimestamp } from 'firebase/firestore'
 import { db } from '@/lib/firebase/firestore'
-import { Check, Share2, X, ClipboardList } from 'lucide-react'
+import { Check, CloudUpload, Share2, X, ClipboardList } from 'lucide-react'
 import type { WorkoutDoc } from '@/types'
 import { uploadWorkoutPhoto } from '@/lib/firebase/storage'
 import { formatDuration, exerciseOneLiner, circuitSummaryLine, formatCircuitRounds, circuitAverage, circuitTotal } from '../_helpers'
+import { useT } from '@/lib/context/LanguageContext'
+import { useToast } from '@/lib/context/ToastContext'
 import { useFocusTrap } from '@/lib/hooks/useFocusTrap'
 import { ConfettiBurst } from './ConfettiBurst'
 
 export function WorkoutSummaryCard({
-  workout, onDone, userId, userDisplayName, userPhotoURL,
+  workout, syncState, onDone, userId, userDisplayName, userPhotoURL,
   joinedCommunityIds, favoriteCommunityId, startedAt, photoFile, autoOpenShare,
   hasAssessment, totalWorkouts,
 }: {
   workout: WorkoutDoc
+  /** 'waiting' = only on this phone until there is signal */
+  syncState: 'saving' | 'saved' | 'waiting'
   onDone: () => void
   userId: string
   userDisplayName: string
@@ -30,6 +34,8 @@ export function WorkoutSummaryCard({
   totalWorkouts?: number
 }) {
   const router = useRouter()
+  const t = useT()
+  const { showToast } = useToast()
   const description = workout.note
   const [showShare, setShowShare] = useState(false)
   const sharePanelRef = useRef<HTMLDivElement>(null)
@@ -55,6 +61,7 @@ export function WorkoutSummaryCard({
 
   async function openShare() {
     if (shared) return
+    if (!navigator.onLine) { showToast(t('workout.share_needs_signal'), 'info'); return }
     setShowShare(true)
     if (communities.length > 0 || joinedCommunityIds.length === 0) return
     setLoadingComms(true)
@@ -65,6 +72,9 @@ export function WorkoutSummaryCard({
       const loaded = docs.filter(d => d.exists()).map(d => ({ id: d.id, name: d.data()!.name as string }))
       setCommunities(loaded)
       if (!selectedCommId && loaded.length > 0) setSelectedCommId(loaded[0].id)
+    } catch {
+      setShowShare(false)
+      showToast(t('workout.share_failed'), 'error')
     } finally {
       setLoadingComms(false)
     }
@@ -72,6 +82,7 @@ export function WorkoutSummaryCard({
 
   async function handleShare() {
     if (!selectedCommId || sharing) return
+    if (!navigator.onLine) { showToast(t('workout.share_needs_signal'), 'info'); return }
     setSharing(true)
     try {
       let photoUrl: string | null = null
@@ -105,6 +116,8 @@ export function WorkoutSummaryCard({
       })
       setShared(true)
       setShowShare(false)
+    } catch {
+      showToast(t('workout.share_failed'), 'error')
     } finally {
       setSharing(false)
       setUploadingPhoto(false)
@@ -127,6 +140,10 @@ export function WorkoutSummaryCard({
           </div>
           <h2 className="text-3xl font-black text-white mb-1.5 animate-fade-in-up">Bravo! 💪</h2>
           <p className="text-white/45 text-sm animate-fade-in-up stagger-1">Antrenament finalizat</p>
+          <p role="status" className={`mt-3 text-xs font-semibold flex items-center justify-center gap-1.5 ${syncState === 'waiting' ? 'text-amber-400' : syncState === 'saved' ? 'text-brand-green' : 'text-white/50'}`}>
+            {syncState === 'waiting' ? <CloudUpload size={14} /> : syncState === 'saved' ? <Check size={14} /> : null}
+            {t(`workout.sync_${syncState}`)}
+          </p>
         </div>
 
         {/* Stats row */}

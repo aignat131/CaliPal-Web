@@ -15,17 +15,19 @@ export interface WorkoutMeta {
 export function PostWorkoutDetails({
   exercises,
   seconds,
+  initialNote,
   onSave,
   onShare,
   hasJoinedCommunities,
 }: {
   exercises: WorkoutExercise[]
   seconds: number
+  initialNote: string
   onSave: (photoFile: File | null, description: string, meta: WorkoutMeta) => void
   onShare: (photoFile: File | null, description: string, meta: WorkoutMeta) => void
   hasJoinedCommunities: boolean
 }) {
-  const [description, setDescription] = useState('')
+  const [description, setDescription] = useState(initialNote)
   const [photoFile, setPhotoFile] = useState<File | null>(null)
   const [photoPreview, setPhotoPreview] = useState<string | null>(null)
   const photoInputRef = useRef<HTMLInputElement>(null)
@@ -114,7 +116,7 @@ export function PostWorkoutDetails({
             onChange={e => setDescription(e.target.value)}
             placeholder="Descrie antrenamentul..."
             rows={4}
-            autoFocus
+            autoFocus={!initialNote}
             className="w-full rounded-2xl px-4 py-3.5 text-sm text-white placeholder:text-white/30 outline-none border border-white/10 bg-white/5 resize-none mb-4"
           />
 

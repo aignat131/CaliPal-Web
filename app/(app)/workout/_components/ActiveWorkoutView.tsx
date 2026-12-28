@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef } from 'react'
 import { Plus, Trash2, ChevronRight, Check, X, Square, Search, Camera, Timer, RotateCcw, Layers, Pause, Play, Mic } from 'lucide-react'
 import type { WorkoutExercise, WorkoutSet, GripType } from '@/types'
+import { useT } from '@/lib/context/LanguageContext'
 import type { ActiveCircuit, ActiveTimedSet } from '@/lib/context/WorkoutContext'
 import { getMetric, getCategory, groupByCategoryByCatalogue, type CatalogueEntry } from '@/lib/data/exercise-catalogue'
 import RepCounterModal from '@/components/workout/RepCounterModal'
@@ -12,7 +13,7 @@ import { formatDuration, totalRepsInWorkout, norm, getExerciseType } from '../_h
 
 export function ActiveWorkoutView({
   exercises, seconds, note, catalogue, isPaused, doneKeys, onNoteChange,
-  onReplaceExerciseSets, onAddExercise, onRemoveExercise, onFinish, onCancel,
+  onReplaceExerciseSets, onAddExercise, onRemoveExercise, undoRemoveName, onUndoRemove, onFinish, onCancel,
   onPause, onResume, onToggleSet,
   favorites, onToggleFavorite: _onToggleFavorite,
   circuits, onAddCircuit, onRemoveCircuit, onStartCircuitRound, onCompleteCircuitRound,
@@ -28,6 +29,9 @@ export function ActiveWorkoutView({
   onReplaceExerciseSets: (ei: number, sets: WorkoutSet[], grip?: GripType) => void
   onAddExercise: (name: string, set: WorkoutSet, grip?: GripType) => void
   onRemoveExercise: (idx: number) => void
+  /** Name of the exercise just removed, while it can still be put back */
+  undoRemoveName: string | null
+  onUndoRemove: () => void
   onFinish: () => void
   onCancel: () => void
   onPause: () => void
@@ -45,6 +49,7 @@ export function ActiveWorkoutView({
   onClearTimedSet: () => void
   onVoiceLog: () => void
 }) {
+  const t = useT()
   const [showCancel, setShowCancel] = useState(false)
   const [showFinishConfirm, setShowFinishConfirm] = useState(false)
 
@@ -410,7 +415,7 @@ export function ActiveWorkoutView({
                   <div className="flex items-center gap-2 mb-1.5">
                     <div
                       className="flex-1 flex items-center justify-between cursor-pointer select-none min-w-0"
-                      onPointerDown={() => openExPopup(ei, ex.sets)}
+                      onClick={() => openExPopup(ei, ex.sets)}
                     >
                       <p className={`font-bold text-sm transition-colors ${allDone ? 'text-white/50' : 'text-white'}`}>{ex.name}</p>
                       {allDone
@@ -421,7 +426,7 @@ export function ActiveWorkoutView({
                       }
                     </div>
                     <button
-                      onPointerDown={() => onRemoveExercise(ei)}
+                      onClick={() => onRemoveExercise(ei)}
                       aria-label="Șterge exercițiu"
                       className="w-7 h-7 rounded-full flex items-center justify-center text-white/25 hover:text-red-400 hover:bg-red-400/10 transition-colors flex-shrink-0"
                     >
@@ -453,7 +458,7 @@ export function ActiveWorkoutView({
                       return (
                         <button
                           key={si}
-                          onPointerDown={handleTap}
+                          onClick={handleTap}
                           className={`flex items-center gap-2.5 w-full text-left rounded-xl px-2 py-1.5 transition-all select-none ${
                             isTimedRunning ? 'bg-cyan-500/10 animate-pulse' : done || isTimedComplete ? 'bg-brand-green/8' : isTimed ? 'bg-cyan-500/5 hover:bg-cyan-500/10' : 'hover:bg-white/4'
                           } active:scale-[0.97]`}
@@ -543,6 +548,16 @@ export function ActiveWorkoutView({
           />
         </div>
       </div>
+
+      {undoRemoveName && (
+        <div role="status" className="absolute bottom-6 left-4 right-24 z-20 flex items-center gap-3 rounded-2xl border border-white/15 pl-4 pr-2 py-2 shadow-xl animate-fade-in-up"
+          style={{ backgroundColor: 'var(--app-surface)' }}>
+          <span className="flex-1 min-w-0 truncate text-sm text-white/80">{t('workout.removed', { name: undoRemoveName })}</span>
+          <button onClick={onUndoRemove} className="h-10 px-3 rounded-xl text-sm font-bold text-brand-green flex-shrink-0">
+            {t('workout.undo')}
+          </button>
+        </div>
+      )}
 
       {/* Finish confirm dialog */}
       {showFinishConfirm && (

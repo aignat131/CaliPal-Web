@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 import { signOut } from 'firebase/auth'
 import { auth } from '@/lib/firebase/auth'
 import { useAuth } from '@/lib/hooks/useAuth'
-import { usePushNotifications } from '@/lib/hooks/usePushNotifications'
+import { forgetPushToken, usePushNotifications } from '@/lib/hooks/usePushNotifications'
 import { doc, onSnapshot, updateDoc } from 'firebase/firestore'
 import { db } from '@/lib/firebase/firestore'
 import type { LocationSharingMode } from '@/types'
@@ -170,6 +170,7 @@ export default function SettingsPage() {
   }
 
   async function handleLogout() {
+    if (user) await forgetPushToken(user.uid)
     await signOut(auth)
     router.replace('/login')
   }

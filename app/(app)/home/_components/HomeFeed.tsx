@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import {
-  collection, collectionGroup, query, orderBy, limit, getDocs, getDoc, doc, deleteDoc,
+  collection, query, orderBy, limit, getDocs, getDoc, doc, deleteDoc,
 } from 'firebase/firestore'
 import { db } from '@/lib/firebase/firestore'
 import { useT } from '@/lib/context/LanguageContext'
@@ -45,14 +45,23 @@ export function HomeFeed({ user, joinedCommunityIds, joinedCommunities, isSuperA
         const postItems: FeedItem[] = []
         const trainingItems: FeedItem[] = []
 
-        // Fetch posts from ALL communities and trainings from joined communities in parallel
-        const [allPostsSnap, trainingResults] = await Promise.all([
-          // Posts from all communities via collection group query
-          getDocs(query(
-            collectionGroup(db, 'posts'),
-            orderBy('createdAt', 'desc'),
-            limit(30),
-          )).catch(() => null),
+        // My communities; someone who hasn't joined any yet sees the biggest ones
+        const discovering = joinedCommunityIds.length === 0
+        const feedCommunityIds = discovering
+          ? (await getDocs(query(collection(db, 'communities'), orderBy('memberCount', 'desc'), limit(5)))).docs.map(d => {
+              communityNameMap.set(d.id, { id: d.id, ...d.data() } as CommunityDoc)
+              return d.id
+            })
+          : joinedCommunityIds.slice(0, 10)
+
+        const [allPosts, trainingResults] = await Promise.all([
+          Promise.all(feedCommunityIds.map(cid =>
+            getDocs(query(collection(db, 'communities', cid, 'posts'), orderBy('createdAt', 'desc'), limit(15)))
+              .then(snap => snap.docs.map(d => ({ id: d.id, ...d.data(), communityId: cid }) as CommunityPost))
+              .catch(() => [] as CommunityPost[])
+          )).then(lists => lists.flat()
+            .sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0))
+            .slice(0, 30)),
           // Recent trainings from each joined community (filter for photos client-side)
           joinedCommunityIds.length > 0
             ? Promise.all(
@@ -74,12 +83,7 @@ export function HomeFeed({ user, joinedCommunityIds, joinedCommunities, isSuperA
         ])
 
         // Process posts — resolve community names
-        if (allPostsSnap) {
-          const allPosts = allPostsSnap.docs.map(d => {
-            const communityId = d.ref.parent.parent!.id
-            return { id: d.id, ...d.data(), communityId } as CommunityPost
-          })
-
+        {
           // Collect unknown community IDs and fetch their names
           const unknownIds = [...new Set(allPosts.map(p => p.communityId!).filter(cid => !communityNameMap.has(cid)))]
           if (unknownIds.length > 0) {
@@ -127,14 +131,8 @@ export function HomeFeed({ user, joinedCommunityIds, joinedCommunities, isSuperA
         // Photo highlights: reuse already-fetched posts to build discovery cards
         const discoveryItems: FeedItem[] = []
         try {
-          const discPosts = allPostsSnap
-            ? allPostsSnap.docs
-                .map(d => {
-                  const communityId = d.ref.parent.parent!.id
-                  return { id: d.id, ...d.data(), communityId } as CommunityPost
-                })
-                .filter(p => p.photoUrl)
-            : []
+          // Only while discovering: for members these are the same posts again
+          const discPosts = discovering ? allPosts.filter(p => p.photoUrl) : []
 
           // Group by community, keep up to 4 photos per community
           const byCommunity = new Map<string, CommunityPost[]>()
@@ -178,7 +176,9 @@ export function HomeFeed({ user, joinedCommunityIds, joinedCommunities, isSuperA
         }
 
         // Merge all items chronologically
-        const allItems = [...postItems, ...trainingItems, ...discoveryItems]
+        // (a photo already on a discovery card isn't repeated as a post)
+        const onCards = new Set(discoveryItems.flatMap(i => (i.type === 'discovery' ? i.photoPosts.map(p => p.id) : [])))
+        const allItems = [...postItems.filter(i => !onCards.has(i.key)), ...trainingItems, ...discoveryItems]
           .sort((a, b) => b.sortMs - a.sortMs)
 
         if (!cancelled) setFeedItems(allItems)

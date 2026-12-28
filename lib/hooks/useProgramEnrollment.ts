@@ -3,12 +3,11 @@
 import { useEffect, useState, useCallback } from 'react'
 import {
   collection, doc, onSnapshot, query, orderBy, setDoc, updateDoc, deleteField,
-  serverTimestamp, increment,
+  serverTimestamp,
 } from 'firebase/firestore'
 import { db } from '@/lib/firebase/firestore'
 import { useAuth } from './useAuth'
 import type { ProgramEnrollment } from '@/types'
-import { advanceDay } from '@/lib/programs/progress'
 
 export function useProgramEnrollment() {
   const { user } = useAuth()
@@ -71,50 +70,6 @@ export function useProgramEnrollment() {
     await updateDoc(doc(db, 'users', user.uid), { activeProgramId: deleteField() })
   }, [user])
 
-  const markDayComplete = useCallback(async (
-    programId: string,
-    week: number,
-    day: number,
-    workoutId: string,
-  ) => {
-    if (!user) return
-    const key = `w${week}_d${day}`
-    const enrollment = enrollments.find(e => e.programId === programId)
-    if (!enrollment) return
-
-    const alreadyDone = !!enrollment.dayProgress[key]
-    const newCompletedDays = alreadyDone ? enrollment.completedDays : enrollment.completedDays + 1
-    const isComplete = newCompletedDays >= enrollment.totalDays
-
-    // Find next incomplete day position
-    const { nextWeek, nextDay } = findNextDay(enrollment, week, day)
-
-    const updates: Record<string, unknown> = {
-      [`dayProgress.${key}`]: { completedAt: new Date().toISOString(), workoutId },
-    }
-
-    if (!alreadyDone) {
-      updates.completedDays = increment(1)
-    }
-
-    if (isComplete) {
-      updates.status = 'completed'
-      updates.completedAt = serverTimestamp()
-    } else {
-      updates.currentWeek = nextWeek
-      updates.currentDay = nextDay
-    }
-
-    await updateDoc(doc(db, 'users', user.uid, 'program_enrollments', programId), updates)
-
-    if (isComplete) {
-      await updateDoc(doc(db, 'users', user.uid), {
-        activeProgramId: deleteField(),
-        completedPrograms: increment(1),
-      })
-    }
-  }, [user, enrollments])
-
   const updateSwap = useCallback(async (
     programId: string,
     week: number,
@@ -165,21 +120,8 @@ export function useProgramEnrollment() {
     getEnrollment,
     enroll,
     abandon,
-    markDayComplete,
     updateSwap,
     removeSwap,
     restartProgram,
   }
-}
-
-/** Find the position after the day just completed. */
-function findNextDay(
-  enrollment: ProgramEnrollment,
-  currentWeek: number,
-  currentDay: number,
-): { nextWeek: number; nextDay: number } {
-  // Older enrollments don't store the week lengths: assume up to 7 days a week
-  const perWeek = enrollment.daysPerWeek ?? Array.from({ length: enrollment.totalWeeks }, () => 7)
-  const { week, day } = advanceDay(perWeek, currentWeek, currentDay)
-  return { nextWeek: week, nextDay: day }
 }
