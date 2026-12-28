@@ -172,7 +172,7 @@ export default function HomePage() {
         {user && <FriendsActivity uid={user.uid} />}
 
         {/* Feed */}
-        {user && (
+        {user && userDoc && (
           <HomeFeed
             user={user}
             joinedCommunityIds={userDoc?.joinedCommunityIds ?? []}

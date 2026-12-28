@@ -294,6 +294,7 @@ export interface WorkoutDoc {
   totalReps: number
   note: string
   programRef?: ProgramRef
+  photoUrl?: string
   /** Logged for a past day: history only, not leaderboards or challenges. */
   backdated?: boolean
   createdAt: Timestamp | null

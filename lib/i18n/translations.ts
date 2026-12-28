@@ -758,6 +758,7 @@ const T: Record<string, { RO: string; EN: string }> = {
   'friends.friends_tab':      { RO: 'Prieteni ({n})', EN: 'Friends ({n})' },
   'friends.no_requests':      { RO: 'Nicio cerere în așteptare.', EN: 'No pending requests.' },
   'friends.no_friends':       { RO: 'Nu ai prieteni adăugați încă.', EN: 'No friends added yet.' },
+  'friends.error':            { RO: 'Nu a mers. Verifică netul și încearcă din nou.', EN: "That didn't work. Check your connection and try again." },
   'friends.confirm_remove':   { RO: 'Sigur vrei să elimini acest prieten?', EN: 'Are you sure you want to remove this friend?' },
 
   // ── Notification Panel ───────────────────────────────────────────────────────
@@ -873,6 +874,7 @@ const T: Record<string, { RO: string; EN: string }> = {
   'create.city_placeholder':            { RO: 'ex. Cluj-Napoca',                      EN: 'e.g. Cluj-Napoca' },
   'create.req_park_name':               { RO: 'Numele parcului *',                    EN: 'Park name *' },
   'create.req_address':                 { RO: 'Adresa',                               EN: 'Address' },
+  'create.photo_failed':                { RO: 'Comunitatea e creată, dar poza nu s-a încărcat. O poți adăuga din pagina ei.', EN: "The community was created, but the photo didn't upload. You can add it from its page." },
   'create.req_city':                    { RO: 'Oraș',                                 EN: 'City' },
   'create.req_city_with_default':       { RO: 'Oraș ({city})',                        EN: 'City ({city})' },
   'create.req_desc':                    { RO: 'Descriere (opțional)',                 EN: 'Description (optional)' },
@@ -1341,6 +1343,17 @@ const T: Record<string, { RO: string; EN: string }> = {
   'voice.not_counted':    { RO: 'Seturile dictate apar doar în istoricul antrenamentelor, nu în clasamente sau provocări.', EN: 'Dictated sets only appear in your workout history, not in leaderboards or challenges.' },
 
   // ── Post-workout date / duration ─────────────────────────────────────────────
+  'workout.synced_late':       { RO: 'Antrenamentul salvat fără semnal a ajuns în cont.', EN: 'The workout you saved offline is now in your account.' },
+  'workout.photo_failed':      { RO: 'Antrenamentul e salvat, dar poza nu s-a putut încărca.', EN: 'Your workout is saved, but the photo could not be uploaded.' },
+  'workout.nothing_to_save':   { RO: 'Nu ai nicio serie cu repetări sau timp, deci nu e nimic de salvat.', EN: 'No set has reps or time, so there is nothing to save.' },
+  'workout.sync_saving':       { RO: 'Se salvează...', EN: 'Saving...' },
+  'workout.sync_saved':        { RO: 'Salvat', EN: 'Saved' },
+  'workout.sync_waiting':      { RO: 'Salvat pe telefon. Se trimite singur când ai semnal.', EN: "Saved on your phone. It'll be sent when you have signal." },
+  'workout.sync_waiting_short': { RO: 'Pe telefon, așteaptă semnal', EN: 'On your phone, waiting for signal' },
+  'workout.share_needs_signal': { RO: 'Pentru a posta ai nevoie de internet. Antrenamentul e deja salvat.', EN: 'You need internet to post. Your workout is already saved.' },
+  'workout.share_failed':      { RO: 'Postarea nu a mers. Încearcă din nou.', EN: "Couldn't post. Try again." },
+  'workout.removed':           { RO: '{name} a fost șters', EN: '{name} removed' },
+  'workout.undo':              { RO: 'Anulează', EN: 'Undo' },
   'postworkout.date':           { RO: 'Data',               EN: 'Date' },
   'postworkout.duration_min':   { RO: 'Durată (min)',       EN: 'Duration (min)' },
   'postworkout.backdated_note': { RO: 'Antrenamentele din zilele trecute apar doar în istoric: nu schimbă seria și nu intră în clasamente sau provocări.', EN: 'Past-day workouts only appear in your history: they don\'t change your streak or count toward leaderboards or challenges.' },

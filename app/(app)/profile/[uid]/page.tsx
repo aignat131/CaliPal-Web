@@ -5,7 +5,7 @@ import Image from 'next/image'
 import { useRouter, useParams } from 'next/navigation'
 import {
   doc, collection, query, orderBy, limit,
-  setDoc, deleteDoc, updateDoc, onSnapshot, serverTimestamp, increment, getDoc, getDocs,
+  setDoc, onSnapshot, serverTimestamp, getDoc, getDocs,
 } from 'firebase/firestore'
 import { db } from '@/lib/firebase/firestore'
 import { useAuth } from '@/lib/hooks/useAuth'
@@ -22,6 +22,7 @@ import { totalDone } from '@/lib/milestones/tree'
 import { ChallengeFriendSheet } from '@/components/challenge/ChallengeFriendSheet'
 import { computeRecords, type RecordMap } from '@/lib/gamification/records'
 import { useToast } from '@/lib/context/ToastContext'
+import { acceptFriend, removeFriendship } from '@/lib/friends/client'
 
 function exercisePreview(ex: import('@/types').WorkoutExercise, nSetsLabel: (n: number) => string): string {
   const n = ex.sets.length
@@ -184,16 +185,10 @@ export default function UserProfilePage() {
     if (!user || friendLoading) return
     if (!window.confirm(t('pub_profile.confirm_remove_friend'))) return
     setFriendLoading(true)
+    setFriendError(null)
     try {
-      await Promise.all([
-        deleteDoc(doc(db, 'users', user.uid, 'friends', uid)),
-        deleteDoc(doc(db, 'users', uid, 'friends', user.uid)),
-        updateDoc(doc(db, 'users', user.uid), { friendCount: increment(-1) }),
-        updateDoc(doc(db, 'users', uid), { friendCount: increment(-1) }),
-      ])
-      setFriendStatus('none')
-    } catch (err) {
-      console.error('removeFriend failed', err)
+      const res = await removeFriendship(uid)
+      if (!res.ok) setFriendError(t('friends.error'))
     } finally {
       setFriendLoading(false)
     }
@@ -202,33 +197,10 @@ export default function UserProfilePage() {
   async function acceptRequest() {
     if (!user || friendLoading) return
     setFriendLoading(true)
-    const reqId = `${uid}_${user.uid}`
+    setFriendError(null)
     try {
-      await Promise.all([
-        setDoc(doc(db, 'users', user.uid, 'friends', uid), {
-          friendUid: uid,
-          friendName: profile?.displayName ?? '',
-          friendPhotoUrl: profile?.photoUrl ?? '',
-          since: serverTimestamp(),
-        }),
-        setDoc(doc(db, 'users', uid, 'friends', user.uid), {
-          friendUid: user.uid,
-          friendName: user.displayName ?? '',
-          friendPhotoUrl: user.photoURL ?? '',
-          since: serverTimestamp(),
-        }),
-        deleteDoc(doc(db, 'friend_requests', reqId)),
-        updateDoc(doc(db, 'users', user.uid), { friendCount: increment(1) }),
-        updateDoc(doc(db, 'users', uid), { friendCount: increment(1) }),
-        createNotification(uid, 'FRIEND_REQUEST_ACCEPTED',
-          'Cerere acceptată! 🎉',
-          `${myName || 'Cineva'} și-a acceptat cererea ta de prietenie.`,
-          user.uid,
-          user.uid,
-        ),
-      ])
-    } catch (err) {
-      console.error('acceptRequest failed', err)
+      const res = await acceptFriend(uid)
+      if (!res.ok) setFriendError(t('friends.error'))
     } finally {
       setFriendLoading(false)
     }

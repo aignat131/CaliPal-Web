@@ -12,6 +12,7 @@ import { db } from '@/lib/firebase/firestore'
 import { auth } from '@/lib/firebase/auth'
 import { uploadPostPhoto } from '@/lib/firebase/storage'
 import { useAuth } from '@/lib/hooks/useAuth'
+import { isUnfinishedByFounder } from '@/lib/community/join'
 import { useMyProfile } from '@/lib/hooks/useMyProfile'
 import { usePushNotifications } from '@/lib/hooks/usePushNotifications'
 import { shouldAskCommunityNotif, markCommunityNotifAsked } from '@/lib/notifications/communityPrompt'
@@ -345,17 +346,18 @@ export default function CommunityDetailPage() {
       const userData = userSnap.data()
       const memberName = userData?.displayName || myName || user.displayName || ''
       const memberPhoto = userData?.photoUrl || myPhoto || user.photoURL || null
+      const finishSetup = await isUnfinishedByFounder(id, community?.creatorId, user.uid)
       const batch = writeBatch(db)
       batch.set(doc(db, 'communities', id, 'members', user.uid), {
         userId: user.uid,
         displayName: memberName,
-        role: 'MEMBER',
+        role: finishSetup ? 'ADMIN' : 'MEMBER',
         level: 1,
         points: 0,
         photoUrl: memberPhoto,
         joinedAt: serverTimestamp(),
       })
-      batch.update(doc(db, 'communities', id), { memberCount: increment(1) })
+      if (!finishSetup) batch.update(doc(db, 'communities', id), { memberCount: increment(1) })
       batch.update(doc(db, 'users', user.uid), { joinedCommunityIds: arrayUnion(id) })
       await batch.commit()
       if (shouldAskCommunityNotif(id)) setShowCommNotifPrompt(true)

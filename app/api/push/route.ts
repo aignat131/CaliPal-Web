@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { adminMessaging, adminDb, adminAuth } from '@/lib/firebase/admin'
+import { adminDb, adminAuth } from '@/lib/firebase/admin'
 import { FieldValue } from 'firebase-admin/firestore'
 import { parseBody } from '@/lib/api/parseBody'
+import { isPushCategory, sendPushToUser } from '@/lib/server/push'
 
 export const dynamic = 'force-dynamic'
 
@@ -54,41 +55,9 @@ export async function POST(req: NextRequest) {
   const safeUrl = typeof url === 'string' && /^\/(?![/\\])\S*$/.test(url) && url.length <= 300 ? url : '/home'
 
   try {
-    const tokenDoc = await adminDb().collection('fcm_tokens').doc(toUid).get()
-    const token = tokenDoc.data()?.token as string | undefined
-    if (!token) return NextResponse.json({ ok: false, reason: 'no-token' })
-
-    // Check per-category opt-out preference
-    if (notifType) {
-      const fieldMap: Record<string, string> = {
-        messages:  'pushNotifMessages',
-        trainings: 'pushNotifTrainings',
-        community: 'pushNotifCommunity',
-        friends:   'pushNotifFriends',
-      }
-      const field = fieldMap[notifType]
-      if (field) {
-        const userSnap = await adminDb().collection('users').doc(toUid).get()
-        if (userSnap.data()?.[field] === false) {
-          return NextResponse.json({ ok: false, reason: 'user-opted-out' })
-        }
-      }
-    }
-
-    await adminMessaging().send({
-      token,
-      notification: { title, body },
-      webpush: {
-        notification: {
-          icon: '/icons/icon-192.png',
-          badge: '/icons/icon-192.png',
-        },
-        fcmOptions: { link: safeUrl },
-        data: { url: safeUrl },
-      },
-    })
-
-    return NextResponse.json({ ok: true })
+    const category = isPushCategory(notifType) ? notifType : undefined
+    const result = await sendPushToUser(toUid, { title, body, url: safeUrl, category })
+    return NextResponse.json(result === 'sent' ? { ok: true } : { ok: false, reason: result })
   } catch {
     return NextResponse.json({ ok: false }, { status: 500 })
   }

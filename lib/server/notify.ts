@@ -1,11 +1,12 @@
 import { FieldValue } from 'firebase-admin/firestore'
-import { adminDb, adminMessaging } from '@/lib/firebase/admin'
+import { adminDb } from '@/lib/firebase/admin'
+import { sendPushToUser, type PushCategory } from '@/lib/server/push'
 import type { NotificationType } from '@/types'
 
 /**
  * Server-side notification: in-app item + best-effort web push
  * (same storage as lib/firebase/notifications.ts and /api/push).
- * Push respects the user's `pushNotifCommunity` opt-out.
+ * Push respects the user's opt-out for `category` (default: community).
  */
 export async function notifyUser(opts: {
   toUid: string
@@ -15,6 +16,7 @@ export async function notifyUser(opts: {
   body: string
   relatedId?: string
   url?: string
+  category?: PushCategory
 }): Promise<void> {
   const db = adminDb()
   await db.collection('notifications').doc(opts.toUid).collection('items').add({
@@ -27,23 +29,10 @@ export async function notifyUser(opts: {
     createdAt: FieldValue.serverTimestamp(),
   })
 
-  try {
-    const [tokenDoc, userDoc] = await Promise.all([
-      db.collection('fcm_tokens').doc(opts.toUid).get(),
-      db.collection('users').doc(opts.toUid).get(),
-    ])
-    const token = tokenDoc.data()?.token as string | undefined
-    if (!token || userDoc.data()?.pushNotifCommunity === false) return
-    await adminMessaging().send({
-      token,
-      notification: { title: opts.title, body: opts.body },
-      webpush: {
-        notification: { icon: '/icons/icon-192.png', badge: '/icons/icon-192.png' },
-        fcmOptions: opts.url ? { link: opts.url } : undefined,
-        data: { url: opts.url ?? '/home' },
-      },
-    })
-  } catch {
-    // Push is best-effort; the in-app notification is already stored.
-  }
+  await sendPushToUser(opts.toUid, {
+    title: opts.title,
+    body: opts.body,
+    url: opts.url,
+    category: opts.category ?? 'community',
+  }).catch(() => { /* push is best-effort; the in-app notification is already stored */ })
 }

@@ -18,6 +18,8 @@ import { ErrorBoundary } from '@/components/layout/ErrorBoundary'
 import TrainingPhotoBanner from '@/components/training/TrainingPhotoBanner'
 import { CommunityOnboarding } from '@/components/onboarding/CommunityOnboarding'
 import { BasicPRsPopup } from '@/components/records/BasicPRsPopup'
+import { useFriendsRepair } from '@/lib/friends/client'
+import { WorkoutOutboxSender } from '@/lib/hooks/useWorkoutOutbox'
 import { usePushNotifications } from '@/lib/hooks/usePushNotifications'
 import { useKeyboardAvoidance } from '@/lib/hooks/useKeyboardAvoidance'
 import { useFocusTrap } from '@/lib/hooks/useFocusTrap'
@@ -294,6 +296,7 @@ function AppLayoutInner({ children }: { children: React.ReactNode }) {
   const [showNotifModal, setShowNotifModal] = useState(false)
   const [showThemePicker, setShowThemePicker] = useState(false)
   useKeyboardAvoidance()
+  useFriendsRepair(user?.uid)
 
   useEffect(() => {
     if (!loading && !user && !isGuestRoute) {
@@ -387,6 +390,7 @@ function AppLayoutInner({ children }: { children: React.ReactNode }) {
       {/* Basic PRs (push-ups, squats, pull-ups, L-sit), once, never on the same visit as the onboarding */}
       <BasicPRsPopup user={user} enabled={!showThemePicker && !showNotifModal} />
       <WorkoutUnloadGuard />
+      <WorkoutOutboxSender uid={user?.uid} />
       <TrainingPhotoBanner />
       <OfflineBanner />
       <AppNav />

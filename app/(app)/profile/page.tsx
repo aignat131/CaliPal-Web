@@ -18,6 +18,7 @@ import type { UserDoc, WorkoutDoc, PlannedTraining } from '@/types'
 import { Settings, Mail, Users, Pencil, LogOut, ChevronRight, Dumbbell, Calendar, MapPin } from 'lucide-react'
 import { useToast } from '@/lib/context/ToastContext'
 import { useT } from '@/lib/context/LanguageContext'
+import { forgetPushToken } from '@/lib/hooks/usePushNotifications'
 import { ExerciseStatsTab } from './_components/ExerciseStatsTab'
 import { MilestoneTree } from '@/components/profile/MilestoneTree'
 import { setMilestone } from '@/lib/milestones/client'
@@ -182,6 +183,7 @@ export default function ProfilePage() {
   }, [user, profile])
 
   async function handleLogout() {
+    if (user) await forgetPushToken(user.uid)
     await signOut(auth)
     router.replace('/login')
   }

@@ -74,14 +74,20 @@ self.addEventListener('fetch', event => {
 // Push notifications
 self.addEventListener('push', event => {
   if (!event.data) return
-  const data = event.data.json()
+  let payload
+  try { payload = event.data.json() } catch { payload = { body: event.data.text() } }
+  // FCM nests the content: { notification: { title, body }, data: { url }, fcmOptions: { link } }
+  const notif = payload.notification ?? payload
+  const url = payload.data?.url ?? payload.fcmOptions?.link ?? payload.url ?? '/home'
   event.waitUntil(
-    self.registration.showNotification(data.title ?? 'CaliPal', {
-      body: data.body ?? '',
+    self.registration.showNotification(notif.title ?? 'CaliPal', {
+      body: notif.body ?? '',
       icon: '/icons/icon-192.png',
       badge: '/icons/icon-192.png',
-      tag: data.tag ?? 'calipal',
-      data: { url: data.url ?? '/home' },
+      // Same page → the newer notification replaces the older one; different pages stack
+      tag: payload.data?.tag ?? `calipal:${url}`,
+      renotify: true,
+      data: { url },
     })
   )
 })
